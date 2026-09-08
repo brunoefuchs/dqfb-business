@@ -89,54 +89,109 @@ export function candidatasElegiveis(candidatas: CandidataFaq[] | undefined): Can
 }
 
 /**
- * O texto que o dono lê ANTES de a resposta ser trocada.
+ * ═══════════════════════════════════════════════════════════════════════════════
+ * O CONTEÚDO do diálogo que o dono lê ANTES de a resposta ser trocada.
  *
- * O que ele precisa ver, e não via: a PERGUNTA da FAQ-alvo (é por ela que a Lu continuará
- * encontrando esta resposta — a pergunta e o embedding não mudam) e a RESPOSTA ATUAL, que
- * será apagada. Não há score aqui de propósito: em 13 dos 46 cards medidos o «match %» do
- * card é de outra busca, e um número que pode não ser do alvo tranquiliza sem informar.
+ * 🔴 Por que isto é um OBJETO e não mais uma string.
+ *
+ * Até 08/09/2026 estas funções devolviam um texto único com `\n`, porque quem mostrava
+ * era o `window.confirm` — a caixa nativa do navegador, que só sabe receber string. O dono
+ * usou e reprovou, olhando a tela: com resposta longa a caixa **corta o texto**, não rola
+ * direito, e os botões dizem «OK / Cancelar» — nomes que não dizem que ali se APAGA uma
+ * resposta do acervo.
+ *
+ * Quem mostra agora é `confirmacao-lu-dialogo.tsx`, na própria página. Para a resposta
+ * atual caber numa área ROLÁVEL e a pergunta ficar em destaque, o diálogo precisa das
+ * partes separadas — um blob com `\n` só saberia virar um bloco de texto corrido, que é
+ * exatamente o que se está consertando.
+ *
+ * ⛔ O que NÃO mudou, de propósito: as FRASES. Cada uma foi medida contra um defeito real
+ *    (ver os campos abaixo), e a troca é de embalagem, não de conteúdo.
+ * ═══════════════════════════════════════════════════════════════════════════════
  */
-export function textoDaConfirmacao(c: CandidataFaq, indice: number, total: number): string {
-  const cabeca = total > 1 ? 'Opção ' + (indice + 1) + ' de ' + total + '\n\n' : '';
-  const rodape = indice + 1 < total ? 'Cancelar = ver a próxima' : 'Cancelar = não mexe em nada';
-  return (
-    'Sua correção vai SUBSTITUIR a resposta de uma pergunta que já está no acervo.\n\n' +
-    cabeca +
-    'PERGUNTA dela (continua a mesma — é por ela que a Lu vai achar o seu texto):\n' +
-    c.pergunta +
-    '\n\nRESPOSTA ATUAL (será apagada e trocada pelo seu texto):\n' +
-    c.resposta_atual +
-    '\n\nSubstituir a resposta desta? (' + rodape + ')'
-  );
+export interface ConteudoConfirmacao {
+  /** A advertência de que isto SUBSTITUI algo que já está no acervo. */
+  aviso: string;
+  /** «Opção 1 de 2» quando há mais de uma candidata; `null` quando só há uma. */
+  contador: string | null;
+  perguntaRotulo: string;
+  /** A pergunta da FAQ-alvo — o dado que nomeia o que vai ser sobrescrito. */
+  pergunta: string;
+  respostaRotulo: string;
+  /** O texto que será apagado. Pode vir vazio no contrato velho — o diálogo diz isso. */
+  respostaAtual: string;
+  /** O que acontece se cancelar. */
+  rodape: string;
 }
 
-/** O texto do caminho da vizinha ≥0,90 — inalterado desde antes da 16.15. */
-export function textoDaVizinha(res: RespostaCorrigirLu): string {
-  return (
-    'Já existe uma resposta MUITO parecida no acervo (' +
-    Math.round((res.score ?? 0) * 100) +
-    '% igual):\n\nPergunta dela: ' +
-    (res.vizinha_pergunta ?? '') +
-    '\n\nResposta atual dela: ' +
-    (res.vizinha_resposta_atual ?? '') +
-    '\n\nSubstituir o texto dessa resposta pelo seu? (Cancelar = não mexe em nada)'
-  );
+/**
+ * Os dois rótulos, escritos UMA vez: os dois caminhos mostram a mesma coisa.
+ *
+ * 🔴 «continua a mesma» e «será apagada» são as duas frases que fazem o dono entender o
+ * risco — a pergunta e o embedding NÃO mudam, então a Lu segue achando esta resposta pela
+ * pergunta antiga, e o texto que estava lá some. Era isso que ninguém via antes de gravar.
+ */
+export const ROTULO_PERGUNTA =
+  'PERGUNTA dela (continua a mesma — é por ela que a Lu vai achar o seu texto)';
+export const ROTULO_RESPOSTA = 'RESPOSTA ATUAL (será apagada e trocada pelo seu texto)';
+
+/**
+ * O conteúdo do diálogo da FAQ que respondeu (caminho 1).
+ *
+ * Não há score aqui de propósito: em 13 dos 46 cards medidos o «match %» do card é de
+ * outra busca, e um número que pode não ser do alvo tranquiliza sem informar.
+ */
+export function conteudoDaConfirmacao(
+  c: CandidataFaq,
+  indice: number,
+  total: number,
+): ConteudoConfirmacao {
+  return {
+    aviso: 'Sua correção vai SUBSTITUIR a resposta de uma pergunta que já está no acervo.',
+    contador: total > 1 ? 'Opção ' + (indice + 1) + ' de ' + total : null,
+    perguntaRotulo: ROTULO_PERGUNTA,
+    pergunta: c.pergunta,
+    respostaRotulo: ROTULO_RESPOSTA,
+    respostaAtual: c.resposta_atual,
+    rodape: indice + 1 < total ? 'Cancelar = ver a próxima' : 'Cancelar = não mexe em nada',
+  };
+}
+
+/** O conteúdo do caminho da vizinha ≥0,90 — o «% igual» é dele, e só dele. */
+export function conteudoDaVizinha(res: RespostaCorrigirLu): ConteudoConfirmacao {
+  return {
+    aviso:
+      'Já existe uma resposta MUITO parecida no acervo (' +
+      Math.round((res.score ?? 0) * 100) +
+      '% igual). Sua correção vai SUBSTITUIR o texto dela.',
+    contador: null,
+    perguntaRotulo: ROTULO_PERGUNTA,
+    pergunta: res.vizinha_pergunta ?? '',
+    respostaRotulo: ROTULO_RESPOSTA,
+    respostaAtual: res.vizinha_resposta_atual ?? '',
+    rodape: 'Cancelar = não mexe em nada',
+  };
 }
 
 /**
  * Percorre as candidatas mostrando uma por vez; a primeira que o dono aceitar é o alvo.
  *
- * `perguntar` é injetado (o `window.confirm`) para o teste poder medir O QUE foi mostrado —
+ * `perguntar` é injetado (o diálogo da tela) para o teste poder medir O QUE foi mostrado —
  * um dublê que só devolve `true` provaria a escolha e não provaria a tela.
+ *
+ * 🔴 É `Promise` porque a confirmação agora é um diálogo na página, e não mais o
+ * `window.confirm` (que travava a aba). O tipo é a guarda barata dessa troca: quem tentar
+ * injetar o `window.confirm` de volta não compila — a assinatura dele é `(string) =>
+ * boolean`, e não `(ConteudoConfirmacao) => Promise<boolean>`.
  */
-export function escolherCandidata(
+export async function escolherCandidata(
   elegiveis: CandidataFaq[],
-  perguntar: (texto: string) => boolean,
-): CandidataFaq | null {
+  perguntar: (conteudo: ConteudoConfirmacao) => Promise<boolean>,
+): Promise<CandidataFaq | null> {
   for (let i = 0; i < elegiveis.length; i++) {
     const c = elegiveis[i];
     if (!c) continue;
-    if (perguntar(textoDaConfirmacao(c, i, elegiveis.length))) return c;
+    if (await perguntar(conteudoDaConfirmacao(c, i, elegiveis.length))) return c;
   }
   return null;
 }

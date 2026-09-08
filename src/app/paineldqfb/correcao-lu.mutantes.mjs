@@ -21,10 +21,17 @@ import { join, resolve } from 'node:path';
 const RAIZ = process.cwd();
 const MOD = 'src/app/paineldqfb/correcao-lu.ts';
 const PAGE = 'src/app/paineldqfb/page.tsx';
-const SUITE = ['src/app/paineldqfb/correcao-lu.test.ts', 'src/app/paineldqfb/page-fiacao.test.ts'];
+// (08/09/2026) A confirmação virou um diálogo NA PÁGINA — o terceiro arquivo mutável, e o
+// único cujas asserções são sobre o DOM renderizado.
+const DLG = 'src/app/paineldqfb/confirmacao-lu-dialogo.tsx';
+const SUITE = [
+  'src/app/paineldqfb/correcao-lu.test.ts',
+  'src/app/paineldqfb/page-fiacao.test.ts',
+  'src/app/paineldqfb/confirmacao-lu-dialogo.test.tsx',
+];
 
-const baseMod = readFileSync(join(RAIZ, MOD), 'utf8');
-const basePage = readFileSync(join(RAIZ, PAGE), 'utf8');
+const BASE = new Map([MOD, PAGE, DLG].map((f) => [f, readFileSync(join(RAIZ, f), 'utf8')]));
+const baseMod = BASE.get(MOD);
 
 // O byte ESC (0x1b) vai CRU — sem ele o `×` do vitest fica colado a códigos de cor e o
 // parser de nomes devolve lixo. Mesma lição da bancada da edge.
@@ -64,10 +71,7 @@ const MUTANTES = [
     id: 'F4 · AC-2.4 — o diálogo perde a RESPOSTA ATUAL (só a pergunta sobra)',
     arquivo: MOD,
     aplica: (s) =>
-      s.replace(
-        "    '\\n\\nRESPOSTA ATUAL (será apagada e trocada pelo seu texto):\\n' +\n    c.resposta_atual +",
-        "    '\\n\\n' + // (MUTANTE F4)",
-      ),
+      s.replace('    respostaAtual: c.resposta_atual,', "    respostaAtual: '', // (MUTANTE F4)"),
     marca: 'o texto traz a pergunta da FAQ-alvo e a resposta que será apagada',
     asercao: 'AC-2.4 · em 26% dos cards o texto na tela é GERADO — sem a resposta atual não dá para ver',
   },
@@ -76,7 +80,7 @@ const MUTANTES = [
     arquivo: MOD,
     aplica: (s) =>
       s.replace(
-        '    if (perguntar(textoDaConfirmacao(c, i, elegiveis.length))) return c;',
+        '    if (await perguntar(conteudoDaConfirmacao(c, i, elegiveis.length))) return c;',
         '    return c; // (MUTANTE F5)',
       ),
     marca: 'recusar TODAS devolve null',
@@ -113,11 +117,55 @@ const MUTANTES = [
     arquivo: PAGE,
     aplica: (s) =>
       s.replace(
-        '          const alvo = escolherCandidata(candidatasElegiveis(res.candidatas), (t) => window.confirm(t));',
+        '          const alvo = await escolherCandidata(candidatasElegiveis(res.candidatas), perguntarConfirmacaoLu);',
         '          const alvo = (res.candidatas ?? [])[0] ?? null; // (MUTANTE F8)',
       ),
     marca: 'o reenvio do caminho 1 leva o `kb_qa_id` escolhido',
     asercao: 'fiação · escolher sem MOSTRAR é o defeito original com outra roupa',
+  },
+  // ─── 08/09/2026 · a troca do `window.confirm` pelo diálogo da página ──────────────
+  //
+  // 🔴 Trocar QUEM MOSTRA é onde a proteção se perde sem sintoma: o texto continua escrito,
+  // a chamada continua no lugar, e a gravação passa a acontecer sem ninguém ver nada. Os
+  // três mutantes abaixo miram as três formas dessa perda — a peça que confirma sozinha, a
+  // tela que injeta um `true`, e a área de leitura que deixa de rolar (o defeito ORIGINAL,
+  // que é o motivo de o dono ter reprovado a caixa nativa).
+  {
+    id: 'F9 · visual — o diálogo CONFIRMA SOZINHO (o `perguntar` resolve sem perguntar)',
+    arquivo: DLG,
+    aplica: (s) =>
+      s.replace(
+        `    (c: ConteudoConfirmacao) =>
+      new Promise<boolean>((resolve) => {
+        responderRef.current = resolve;
+        setConteudo(c);
+      }),`,
+        '    () => Promise.resolve(true), // (MUTANTE F9)',
+      ),
+    marca: 'perguntar ABRE o diálogo e NÃO resolve enquanto ninguém clicou',
+    asercao: 'visual · confirmação que responde sozinha é a gravação cega de volta, calada',
+  },
+  {
+    id: 'F10 · fiação — a tela injeta um confirmador cego no lugar do diálogo',
+    arquivo: PAGE,
+    aplica: (s) =>
+      s.replace(
+        'escolherCandidata(candidatasElegiveis(res.candidatas), perguntarConfirmacaoLu)',
+        'escolherCandidata(candidatasElegiveis(res.candidatas), async () => true) /* (MUTANTE F10) */',
+      ),
+    marca: 'quem responde ao módulo é o DIÁLOGO da tela',
+    asercao: 'fiação · o módulo continua perfeito e ninguém é perguntado — F5 do lado da tela',
+  },
+  {
+    id: 'F11 · visual — a resposta atual PERDE a rolagem (o defeito que o dono reprovou)',
+    arquivo: PAGE,
+    aplica: (s) =>
+      s.replace(
+        '.pdqfb-conf-resp{font-size:14px;line-height:1.55;color:var(--ink-2);white-space:pre-wrap;background:var(--off);border:1px solid var(--hairline);border-radius:10px;padding:12px;max-height:34vh;overflow:auto;}',
+        '.pdqfb-conf-resp{font-size:14px;line-height:1.55;color:var(--ink-2);background:var(--off);border-radius:10px;padding:12px;}',
+      ),
+    marca: 'a resposta atual tem área ROLÁVEL',
+    asercao: 'visual · sem rolagem a resposta longa empurra os botões para fora — é a caixa nativa de novo',
   },
 ];
 
@@ -187,7 +235,7 @@ let mordeu = 0;
 const sobreviventes = [];
 
 for (const m of MUTANTES) {
-  const original = m.arquivo === MOD ? baseMod : basePage;
+  const original = BASE.get(m.arquivo);
   const out = m.aplica(original);
   if (out === original) {
     console.error(`\n🔴 ABORTADO — ${m.id}: a substituição NÃO casou (no-op mudo). Reancore o alvo.`);

@@ -58,8 +58,9 @@ import {
   mensagemDoModo,
   ramoDaConfirmacao,
   type RespostaCorrigirLu,
-  textoDaVizinha,
+  conteudoDaVizinha,
 } from './correcao-lu';
+import { useConfirmacaoLu } from './confirmacao-lu-dialogo';
 
 interface Custo {
   dias_grafico: number;
@@ -386,6 +387,13 @@ function PainelDqfb({ onSair }: { onSair: () => void }) {
   // ensina o dono a ignorar a faixa toda.
   const [nota, setNota] = useState('');
   const [carregando, setCarregando] = useState(true);
+
+  // (08/09/2026) A confirmação da correção da Lu virou um diálogo NA PÁGINA — o
+  // `window.confirm` cortava a resposta atual e chamava a ação de «OK». `perguntar` é o
+  // que vai INJETADO em `escolherCandidata`; `dialogo` é a caixa, montada lá embaixo.
+  // 🔴 As duas metades são obrigatórias: sem o `{dialogoConfirmacaoLu}` no JSX a promessa
+  // do `perguntar` nunca resolve e a correção fica pendurada para sempre.
+  const { perguntar: perguntarConfirmacaoLu, dialogo: dialogoConfirmacaoLu } = useConfirmacaoLu();
 
   const loadCusto = useCallback(async () => {
     setErro('');
@@ -737,6 +745,10 @@ function PainelDqfb({ onSair }: { onSair: () => void }) {
   //     caminho da FAQ que respondeu manda `candidatas` e exige o `kb_qa_id` de volta; o
   //     caminho da vizinha ≥0,90 segue exatamente como estava. Isto é o que permite subir
   //     este painel ANTES da edge nova (AC-8).
+  //
+  // (08/09/2026) Quem MOSTRA a confirmação passou a ser `perguntarConfirmacaoLu`, o
+  // diálogo da página, no lugar do `window.confirm` — mesma regra, mesma injeção, tela
+  // outra. O `await` nos dois ramos é a única marca disso aqui dentro.
   const corrigirLu = async (id: string, resposta: string): Promise<boolean> => {
     try {
       const res = (await api('', {
@@ -755,11 +767,11 @@ function PainelDqfb({ onSair }: { onSair: () => void }) {
         if (ramo === 'faq') {
           // O dono vê a PERGUNTA da FAQ-alvo e a resposta atual dela antes de qualquer
           // escrita, e nomeia o alvo. Desistir aqui deixa o editor aberto e o card na fila.
-          const alvo = escolherCandidata(candidatasElegiveis(res.candidatas), (t) => window.confirm(t));
+          const alvo = await escolherCandidata(candidatasElegiveis(res.candidatas), perguntarConfirmacaoLu);
           if (!alvo) return false;
           extra = { confirmar: true, kb_qa_id: alvo.id };
         } else if (ramo === 'vizinha') {
-          if (!window.confirm(textoDaVizinha(res))) return false;
+          if (!(await perguntarConfirmacaoLu(conteudoDaVizinha(res)))) return false;
           extra = { confirmar: true };
         } else {
           // Pedido de confirmação que este painel não sabe ler NÃO vira confirmação cega.
@@ -903,6 +915,11 @@ function PainelDqfb({ onSair }: { onSair: () => void }) {
             onAcao={acaoLuCurso}
           />
         ) : null}
+
+        {/* A confirmação da correção da Lu. Fica DENTRO do `.pdqfb-wrap` porque é dele
+            que descem as variáveis de cor (--pinky, --ink…); o overlay é `position:fixed`,
+            então o lugar no DOM não muda onde ele aparece. */}
+        {dialogoConfirmacaoLu}
       </div>
     </>
   );
@@ -2688,6 +2705,30 @@ const CSS = `
 .pdqfb-rcard.lu-curso .lu-tent-motivo{border:1px solid #E9C3C8;}
 .pdqfb-rcard.lu-curso.revisada{opacity:0.72;border-style:dashed;}
 .pdqfb-rcard .lu-bast-nota{margin-top:10px;font-family:ui-monospace,monospace;font-size:9px;letter-spacing:0.06em;color:var(--ink-3);font-style:italic;}
+/* ── Diálogo de confirmação da correção da Lu (08/09/2026) ───────────────────
+   Substituiu o window.confirm, que CORTAVA a resposta atual quando ela era
+   longa. Reusa a gramática visual do card da Lu, para o dono não aprender uma
+   tela nova: pergunta em serif itálico (.rperg), resposta em bloco rolável
+   sobre --off (.rresp), botão rosa para a ação (.b.pink).
+   z-index 60 = acima do .pdqfb-login (50), o único outro elemento fixo desta
+   tela. Os dois nunca convivem (o login some quando o painel monta); 60 é só
+   para não depender dessa suposição. */
+.pdqfb-conf-fundo{position:fixed;inset:0;z-index:60;background:rgba(26,20,22,0.55);display:flex;align-items:center;justify-content:center;padding:20px;}
+.pdqfb-conf{background:var(--paper);border:1px solid var(--ink-4);border-radius:16px;padding:22px 24px;width:min(640px,100%);max-height:88vh;overflow:auto;box-shadow:0 18px 48px rgba(26,20,22,0.22);}
+.pdqfb-conf-cab{display:flex;align-items:center;gap:10px;margin-bottom:12px;}
+.pdqfb-conf-tag{font-family:ui-monospace,Menlo,monospace;font-size:10px;letter-spacing:0.16em;text-transform:uppercase;color:#fff;background:var(--pinky);padding:3px 10px;border-radius:999px;}
+.pdqfb-conf-cont{margin-left:auto;font-family:ui-monospace,Menlo,monospace;font-size:10px;letter-spacing:0.12em;text-transform:uppercase;color:var(--ink-2);background:var(--cream-200);padding:3px 10px;border-radius:999px;}
+.pdqfb-conf-aviso{font-size:14px;line-height:1.5;color:var(--velvet);background:#FBEEF0;border:1px solid #E9C3C8;border-radius:10px;padding:10px 12px;margin:0 0 16px;}
+.pdqfb-conf-lbl{font-family:ui-monospace,Menlo,monospace;font-size:9px;letter-spacing:0.14em;text-transform:uppercase;color:var(--ink-3);margin-bottom:5px;}
+.pdqfb-conf-perg{font-family:var(--font-fraunces),Georgia,serif;font-style:italic;font-size:18px;line-height:1.35;color:var(--ink);margin:0 0 16px;}
+.pdqfb-conf-resp{font-size:14px;line-height:1.55;color:var(--ink-2);white-space:pre-wrap;background:var(--off);border:1px solid var(--hairline);border-radius:10px;padding:12px;max-height:34vh;overflow:auto;}
+.pdqfb-conf-vazia{color:var(--ink-3);}
+.pdqfb-conf-rod{font-family:ui-monospace,Menlo,monospace;font-size:10px;letter-spacing:0.1em;text-transform:uppercase;color:var(--ink-3);margin-top:10px;}
+.pdqfb-conf-acoes{display:flex;justify-content:flex-end;gap:10px;margin-top:18px;}
+.pdqfb-conf-b{font-family:inherit;font-size:13px;font-weight:500;border:1px solid var(--ink-4);background:var(--paper);color:var(--ink-2);border-radius:10px;padding:9px 18px;cursor:pointer;}
+.pdqfb-conf-b:hover{border-color:var(--ink-3);}
+.pdqfb-conf-b:focus-visible{outline:2px solid var(--pinky);outline-offset:2px;}
+.pdqfb-conf-b.pink{background:var(--pinky);border-color:var(--pinky);color:#fff;font-weight:600;}
 .pdqfb-acard{background:var(--paper);border:1px solid var(--hairline);border-radius:14px;padding:14px 16px;margin-bottom:10px;}
 .pdqfb-acard .ahead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
 .pdqfb-acard .star{font-size:14px;line-height:1;}

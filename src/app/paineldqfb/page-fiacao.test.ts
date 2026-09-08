@@ -305,8 +305,54 @@ describe('a tela chama os módulos, não uma cópia', () => {
     // tela precisa mandá-lo, não só ter a lista na mão.
     expect(PAGE).toContain('extra = { confirmar: true, kb_qa_id: alvo.id }');
     expect(PAGE).toContain('escolherCandidata(candidatasElegiveis(res.candidatas)');
-    // e o diálogo mostrado é o do módulo, não um texto recopiado aqui dentro
-    expect(PAGE).not.toContain("'% igual):\\n\\nPergunta dela: '");
+    // e o conteúdo mostrado é o do módulo, não um texto recopiado aqui dentro
+    expect(PAGE).not.toContain("'% igual). Sua correção vai SUBSTITUIR");
+  });
+
+  /**
+   * ─── 08/09/2026 · a confirmação virou um diálogo NA PÁGINA ─────────────────────
+   *
+   * O dono reprovou o `window.confirm` olhando a tela: com resposta longa a caixa nativa
+   * corta o texto e os botões dizem «OK». Trocar quem MOSTRA é exatamente onde se perde a
+   * proteção sem perceber — basta o novo confirmar sozinho e a gravação cega volta calada.
+   *
+   * O que se prova AQUI: que a tela injeta o diálogo e o MONTA. O que ele mostra e que ele
+   * não responde sozinho é medido no DOM, em `confirmacao-lu-dialogo.test.tsx`.
+   */
+  it('🔴 (16.15/visual) quem responde ao módulo é o DIÁLOGO da tela, não um `true` embutido', () => {
+    expect(PAGE).toContain('useConfirmacaoLu()');
+    expect(PAGE).toContain(
+      'escolherCandidata(candidatasElegiveis(res.candidatas), perguntarConfirmacaoLu)',
+    );
+    expect(PAGE).toContain('await perguntarConfirmacaoLu(conteudoDaVizinha(res))');
+    // 🔴 E a caixa tem de estar MONTADA: sem ela a promessa do `perguntar` nunca resolve e
+    // a correção fica pendurada para sempre — pior que o confirm feio.
+    expect(PAGE).toContain('{dialogoConfirmacaoLu}');
+  });
+
+  it('🔴 (16.15/visual) os DOIS pontos da correção da Lu saíram do `window.confirm`', () => {
+    expect(PAGE).not.toContain('(t) => window.confirm(t)');
+    expect(PAGE).not.toContain('window.confirm(textoDaVizinha');
+    // 🔬 CONTROLE POSITIVO: o instrumento AINDA acha `window.confirm` neste arquivo — os
+    // outros usos (arquivar/reabrir/exemplo/descartar) seguem lá e estão fora deste pedido.
+    // Sem este par, as duas negativas acima seriam satisfeitas por um caminho errado.
+    expect(PAGE).toContain('window.confirm(');
+  });
+
+  it('🔴 (16.15/visual) a resposta atual tem área ROLÁVEL — foi o que o dono reprovou', () => {
+    // ⛔ Guarda de TEXTO sobre o CSS desta tela, e é o que dá para provar sem navegador:
+    // jsdom não tem layout. Que o texto vá para dentro deste bloco é medido no DOM.
+    const regra = /\.pdqfb-conf-resp\{([^}]*)\}/.exec(PAGE);
+    expect(regra).not.toBeNull();
+    expect(regra?.[1]).toContain('overflow:auto');
+    expect(regra?.[1]).toContain('max-height:');
+    // as quebras de linha da resposta precisam sobreviver, senão ela vira um parágrafo só
+    expect(regra?.[1]).toContain('white-space:pre-wrap');
+    // 🔬 CONTROLE do instrumento: a regex recorta UM bloco, não o arquivo inteiro — a
+    // regra irmã da pergunta não tem rolagem, e a mesma busca tem de mostrar isso.
+    const irma = /\.pdqfb-conf-perg\{([^}]*)\}/.exec(PAGE);
+    expect(irma).not.toBeNull();
+    expect(irma?.[1]).not.toContain('overflow:auto');
   });
 
   it('🔴 (16.15) a frase de sucesso vem de `mensagemDoModo`, não de um if/else recopiado', () => {
