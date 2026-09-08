@@ -331,6 +331,11 @@ describe('a tela chama os módulos, não uma cópia', () => {
   });
 
   it('🔴 (16.15/visual) os DOIS pontos da correção da Lu saíram do `window.confirm`', () => {
+    // ⚠️ As duas negativas abaixo são TRIPWIRE, e não a trava — elas nomeiam a forma exata
+    // que existia até 08/09/2026 e nada mais. Quem de fato reprova a volta do
+    // `window.confirm` NESTES dois pontos é o COMPILADOR: `perguntar` é tipado
+    // `(ConteudoConfirmacao) => Promise<boolean>` e o `window.confirm` é
+    // `(string) => boolean`. Ficam porque custam zero; não conte com elas sozinhas.
     expect(PAGE).not.toContain('(t) => window.confirm(t)');
     expect(PAGE).not.toContain('window.confirm(textoDaVizinha');
     // 🔬 CONTROLE POSITIVO: o instrumento AINDA acha `window.confirm` neste arquivo — os
