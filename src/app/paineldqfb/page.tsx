@@ -50,6 +50,16 @@ import {
 import { type SemanaUsoEsparso } from './uso-esparso';
 import { UsoEsparsoCard } from './uso-esparso-card';
 import { fmtDataBr } from './data-br';
+import {
+  AVISO_NADA_GRAVADO,
+  candidatasElegiveis,
+  escolherCandidata,
+  gravou,
+  mensagemDoModo,
+  ramoDaConfirmacao,
+  type RespostaCorrigirLu,
+  textoDaVizinha,
+} from './correcao-lu';
 
 interface Custo {
   dias_grafico: number;
@@ -718,52 +728,60 @@ function PainelDqfb({ onSair }: { onSair: () => void }) {
     }
   };
 
+  // (Story 16.15) A regra mora em `./correcao-lu` — aqui fica só a conversa com a edge e a
+  // fila. Duas mudanças de comportamento, as duas medidas:
+  //   • o item só sai da fila quando o servidor NOMEIA a gravação (`gravou`). Antes,
+  //     qualquer 200 com `modo` desconhecido virava «Correção salva ✅» e o card sumia —
+  //     a curadoria parecia ter avançado sem nada ter sido escrito;
+  //   • a confirmação passa a DISCRIMINAR os dois contratos (`ramoDaConfirmacao`): o
+  //     caminho da FAQ que respondeu manda `candidatas` e exige o `kb_qa_id` de volta; o
+  //     caminho da vizinha ≥0,90 segue exatamente como estava. Isto é o que permite subir
+  //     este painel ANTES da edge nova (AC-8).
   const corrigirLu = async (id: string, resposta: string): Promise<boolean> => {
     try {
       const res = (await api('', {
         method: 'POST',
         body: JSON.stringify({ action: 'lu_corrigir', id, resposta }),
-      })) as {
-        ok?: boolean;
-        requer_confirmacao?: boolean;
-        modo?: string;
-        modo_previsto?: string;
-        vizinha_pergunta?: string;
-        vizinha_resposta_atual?: string | null;
-        score?: number;
-        error?: string;
-      };
+      })) as RespostaCorrigirLu;
       if (res?.error) {
         window.alert(res.error);
         return false;
       }
+
+      let final = res;
       if (res?.requer_confirmacao) {
-        const okSubstituir = window.confirm(
-          'Já existe uma resposta MUITO parecida no acervo (' +
-            Math.round((res.score ?? 0) * 100) +
-            '% igual):\n\nPergunta dela: ' +
-            (res.vizinha_pergunta ?? '') +
-            '\n\nResposta atual dela: ' +
-            (res.vizinha_resposta_atual ?? '') +
-            '\n\nSubstituir o texto dessa resposta pelo seu? (Cancelar = não mexe em nada)',
-        );
-        if (!okSubstituir) return false;
+        const ramo = ramoDaConfirmacao(res);
+        let extra: Record<string, unknown>;
+        if (ramo === 'faq') {
+          // O dono vê a PERGUNTA da FAQ-alvo e a resposta atual dela antes de qualquer
+          // escrita, e nomeia o alvo. Desistir aqui deixa o editor aberto e o card na fila.
+          const alvo = escolherCandidata(candidatasElegiveis(res.candidatas), (t) => window.confirm(t));
+          if (!alvo) return false;
+          extra = { confirmar: true, kb_qa_id: alvo.id };
+        } else if (ramo === 'vizinha') {
+          if (!window.confirm(textoDaVizinha(res))) return false;
+          extra = { confirmar: true };
+        } else {
+          // Pedido de confirmação que este painel não sabe ler NÃO vira confirmação cega.
+          window.alert(AVISO_NADA_GRAVADO);
+          return false;
+        }
         const res2 = (await api('', {
           method: 'POST',
-          body: JSON.stringify({ action: 'lu_corrigir', id, resposta, confirmar: true }),
-        })) as { ok?: boolean; modo?: string; error?: string };
+          body: JSON.stringify({ action: 'lu_corrigir', id, resposta, ...extra }),
+        })) as RespostaCorrigirLu;
         if (res2?.error) {
           window.alert(res2.error);
           return false;
         }
-        window.alert('Atualizei a resposta que já existia — a Lu vai responder com o seu texto. ✅');
-      } else if (res?.modo === 'faq-atualizada') {
-        window.alert('Atualizei a resposta que a Lu tinha usado — já vale na próxima pergunta. ✅');
-      } else if (res?.modo === 'faq-nova') {
-        window.alert('Criei uma resposta nova no acervo com a sua correção — já pesquisável. ✅');
-      } else {
-        window.alert('Correção salva. ✅');
+        final = res2;
       }
+
+      if (!gravou(final?.modo)) {
+        window.alert(AVISO_NADA_GRAVADO);
+        return false;
+      }
+      window.alert(mensagemDoModo(final.modo));
       setLu((d) => (d ? { ...d, itens: d.itens.filter((x) => x.id !== id), pendentes: d.pendentes - 1 } : d));
       return true;
     } catch (e) {

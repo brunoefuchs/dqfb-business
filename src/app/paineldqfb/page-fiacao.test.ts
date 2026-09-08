@@ -283,4 +283,33 @@ describe('a tela chama os módulos, não uma cópia', () => {
     expect(PAGE).toContain('cota.medidoEmMs != null');
     expect(PAGE).not.toContain('new Date(mq.medido_em)');
   });
+
+  // ─── Story 16.15 — a correção da Lu ────────────────────────────────────────────
+  it('🔴 (16.15) o item só sai da fila DEPOIS do `gravou(...)` — não no caminho comum', () => {
+    // O defeito de origem: o `setLu(... filter ...)` rodava depois do if/else, então
+    // qualquer 200 com `modo` desconhecido tirava o card da fila anunciando «salva ✅».
+    expect(PAGE).toMatch(/if \(!gravou\(final\?\.modo\)\)[\s\S]{0,220}setLu\(\(d\) =>/);
+    expect(PAGE).not.toContain("window.alert('Correção salva. ✅')");
+  });
+
+  it('🔴 (16.15) a confirmação DISCRIMINA os dois contratos, e o desconhecido não confirma', () => {
+    // Sem o `ramoDaConfirmacao`, o painel novo mandaria `confirmar: true` para qualquer
+    // pedido de confirmação — inclusive um que ele não sabe nomear na tela.
+    expect(PAGE).toContain('ramoDaConfirmacao(res)');
+    expect(PAGE).toMatch(/ramo === 'faq'[\s\S]{0,600}ramo === 'vizinha'/);
+    expect(PAGE).toMatch(/else \{[\s\S]{0,160}AVISO_NADA_GRAVADO[\s\S]{0,80}return false;/);
+  });
+
+  it('🔴 (16.15) o reenvio do caminho 1 leva o `kb_qa_id` escolhido', () => {
+    // É o `kb_qa_id` que a edge exige SEMPRE (AC-1.3). Sem ele o POST é recusado — e a
+    // tela precisa mandá-lo, não só ter a lista na mão.
+    expect(PAGE).toContain('extra = { confirmar: true, kb_qa_id: alvo.id }');
+    expect(PAGE).toContain('escolherCandidata(candidatasElegiveis(res.candidatas)');
+    // e o diálogo mostrado é o do módulo, não um texto recopiado aqui dentro
+    expect(PAGE).not.toContain("'% igual):\\n\\nPergunta dela: '");
+  });
+
+  it('🔴 (16.15) a frase de sucesso vem de `mensagemDoModo`, não de um if/else recopiado', () => {
+    expect(PAGE).toContain('window.alert(mensagemDoModo(final.modo))');
+  });
 });
