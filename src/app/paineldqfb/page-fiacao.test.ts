@@ -364,3 +364,45 @@ describe('a tela chama os módulos, não uma cópia', () => {
     expect(PAGE).toContain('window.alert(mensagemDoModo(final.modo))');
   });
 });
+
+/**
+ * 2026-09-13 — o rascunho barrado chega por DOIS campos, e a tela tem de ler os dois.
+ *
+ * `scores.gen` só existe quando a resposta foi ABSTENÇÃO: o motor copia o `dbg` para o trace
+ * dentro de `abster()`. A rota do guard mudou e hoje devolve `geracao` com a ficha despejada
+ * («Não consegui montar…») — medido: **72 respostas nesse formato, todas `geracao`, ZERO com
+ * `gen`**. O campo novo `scores.resposta_barrada` cobre essa rota.
+ *
+ * Este teste trava o mutante «voltou a ler só o `gen`», que deixaria a tela vazia justamente
+ * nos casos que motivaram o pedido do dono.
+ */
+describe('bastidores do guard — a tela lê as DUAS origens do rascunho', () => {
+  it('lê `resposta_barrada` além de `gen`', () => {
+    expect(PAGE).toMatch(/scores\?\.resposta_barrada/);
+    expect(PAGE).toMatch(/scores\?\.gen/);
+  });
+
+  it('COMBINA as duas origens — declarar a variável não basta', () => {
+    // 🔴 A primeira versão deste bloco só checava que a string `resposta_barrada` aparecia no
+    // arquivo. O mutante «volta a ler só o gen» (`const tentativas = genTent;`) passou VERDE,
+    // porque a declaração de `barradas` continuava lá, sem uso. Teste que não morde é teatro
+    // — e este arquivo existe justamente para isso não acontecer.
+    expect(PAGE).toMatch(/const tentativas = genTent \?\? barradas;/);
+  });
+
+  it('usa a variável combinada no render, não o `genTent` cru', () => {
+    // Se o JSX voltar a `genTent[i]`, a rota nova nunca aparece na tela.
+    expect(PAGE).toMatch(/\{tentativas\?\.\[i\] \?/);
+    expect(PAGE).not.toMatch(/\{genTent\?\.\[i\] \?/);
+  });
+
+  it('a contagem de tentativas considera a origem nova', () => {
+    expect(PAGE).toMatch(/const nTent = Math\.max\(tentativas\?\.length/);
+  });
+
+  it('a nota de rodapé não promete mais que a aluna viu só abstenção', () => {
+    // Com o despejo da ficha, «recebeu só a abstenção» virou falso.
+    expect(PAGE).not.toMatch(/A aluna recebeu só a abstenção/);
+    expect(PAGE).toMatch(/só a abstenção ou a ficha da receita/);
+  });
+});

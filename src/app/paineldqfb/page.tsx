@@ -255,6 +255,13 @@ interface LuItem {
     onde?: string | null; // etapa onde parou (ex.: 'guard_2x')
     gen?: string[] | null; // tentativas de geração reprovadas
     guardOut?: string[] | null; // saída do guard por tentativa (JSON com "motivo")
+    // (2026-09-13) `gen`/`guardOut` só chegam quando a resposta foi ABSTENÇÃO: o motor copia o
+    // `dbg` para o trace dentro de `abster()`. Só que a rota do guard mudou — hoje ela devolve
+    // `geracao` com a ficha despejada («Não consegui montar…»), e aí o rascunho se perdia.
+    // Medido: 72 respostas nesse formato, TODAS `geracao`, ZERO com `gen`.
+    // `resposta_barrada` é o campo novo do motor, gravado NESSA rota. Mesma informação, outro
+    // caminho — por isso o painel lê os dois e não substitui um pelo outro.
+    resposta_barrada?: string[] | null;
   } | null;
   created_at: string;
 }
@@ -2280,8 +2287,13 @@ function LuCard({
   // (dono 2026-07-14) Bastidores da abstenção: o que a Lu tentou dizer + por que o guard barrou.
   const genTent = Array.isArray(it.scores?.gen) ? (it.scores!.gen as string[]) : null;
   const guardOut = Array.isArray(it.scores?.guardOut) ? (it.scores!.guardOut as string[]) : null;
+  // Rota nova do guard (ver a nota no tipo): quando não há `gen`, o rascunho vem daqui.
+  const barradas = Array.isArray(it.scores?.resposta_barrada)
+    ? (it.scores!.resposta_barrada as string[])
+    : null;
+  const tentativas = genTent ?? barradas;
   const ondeParou = typeof it.scores?.onde === 'string' ? it.scores!.onde : null;
-  const nTent = Math.max(genTent?.length ?? 0, guardOut?.length ?? 0);
+  const nTent = Math.max(tentativas?.length ?? 0, guardOut?.length ?? 0);
 
   const salvar = async () => {
     if (!texto.trim()) {
@@ -2417,11 +2429,11 @@ function LuCard({
           {Array.from({ length: nTent }).map((_, i) => (
             <div className="lu-tent" key={i}>
               <div className="lu-tent-cab">Tentativa {i + 1}</div>
-              {genTent?.[i] ? <div className="lu-tent-gen">{genTent[i]}</div> : null}
+              {tentativas?.[i] ? <div className="lu-tent-gen">{tentativas[i]}</div> : null}
               {guardOut?.[i] ? <div className="lu-tent-motivo">Guard reprovou: {motivoGuard(guardOut[i])}</div> : null}
             </div>
           ))}
-          <div className="lu-bast-nota">A aluna recebeu só a abstenção — nada disto vazou para ela.</div>
+          <div className="lu-bast-nota">A aluna não recebeu nada disto — só a abstenção ou a ficha da receita.</div>
         </details>
       ) : null}
     </div>
