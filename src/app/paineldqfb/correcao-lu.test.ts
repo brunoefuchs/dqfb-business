@@ -170,6 +170,16 @@ describe('AC-1.3/AC-3 · a escolha do alvo', () => {
     expect(candidatasElegiveis(undefined)).toEqual([]);
   });
 
+  it('🔴 candidata APROVADA sem `id` não é oferecida — reenviar `kb_qa_id: undefined` é oferecer recusa', () => {
+    // QA-16.15-04: sem este caso, tirar o guard `c?.id` sobrevivia (Q8 do @qa). O
+    // `JSON.stringify` OMITE `undefined`, e a edge recusaria com «kb_qa_id obrigatório».
+    const semId = { ...OUTRA, id: undefined as unknown as string };
+    const vazio = { ...OUTRA, id: '' };
+    expect(candidatasElegiveis([semId, vazio, CAND]).map((c) => c.id)).toEqual([CAND.id]);
+    // Controle: a MESMA candidata COM id passa — o filtro não está recusando tudo.
+    expect(candidatasElegiveis([OUTRA]).map((c) => c.id)).toEqual([OUTRA.id]);
+  });
+
   it('🔴 o que foi MOSTRADO é medido, não só o que foi escolhido', async () => {
     // Um dublê que devolve `true` cego provaria a escolha e não provaria a tela.
     const vistos: ConteudoConfirmacao[] = [];

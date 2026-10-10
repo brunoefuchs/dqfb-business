@@ -98,6 +98,19 @@ const MUTANTES = [
     asercao: 'AC-1.3 · oferecer uma candidata que a edge recusa é oferecer erro',
   },
   {
+    // QA-16.15-04 (10/10/2026): o F6 tira os DOIS predicados; este tira SÓ o guard de
+    // identidade, que era o que sobrevivia (Q8 do @qa).
+    id: 'F6b · QA-16.15-04 — `candidatasElegiveis` para de exigir `id`',
+    arquivo: MOD,
+    aplica: (s) =>
+      s.replace(
+        "  return (candidatas ?? []).filter((c) => c?.id && c.curadoria_status === 'aprovado');",
+        "  return (candidatas ?? []).filter((c) => c && c.curadoria_status === 'aprovado'); // (MUTANTE F6b)",
+      ),
+    marca: 'candidata APROVADA sem `id` não é oferecida',
+    asercao: 'QA-16.15-04 · candidata sem id viraria `kb_qa_id: undefined` no reenvio',
+  },
+  {
     id: 'F7 · fiação — o `setLu` volta para o caminho comum (tira o card da fila sempre)',
     arquivo: PAGE,
     aplica: (s) =>
