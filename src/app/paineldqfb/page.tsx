@@ -91,9 +91,11 @@ interface Custo {
   // (origem do gasto) produto = aluna usando Lu/Mel/Avaliador/Localizador;
   // painel = curadoria feita aqui dentro; terminal = scripts do dono. Tudo sai da
   // MESMA API key, então tudo conta no total — o card só separa de onde veio.
-  origem?: { origem: string; brl: number; usd?: number; chamadas: number }[];
-  origem_ano?: { origem: string; brl: number; usd?: number; chamadas: number }[];
-  origem_mes?: { origem: string; brl: number; usd?: number; chamadas: number }[];
+  // (14/10/2026) produto e curso vêm partidos em alunas × testes (`produto_teste`,
+  // `curso_teste`); `rotulo` vem pronto da edge — chave nova não precisa de front novo.
+  origem?: { origem: string; rotulo?: string; brl: number; usd?: number; chamadas: number }[];
+  origem_ano?: { origem: string; rotulo?: string; brl: number; usd?: number; chamadas: number }[];
+  origem_mes?: { origem: string; rotulo?: string; brl: number; usd?: number; chamadas: number }[];
   mes: { mes: string; brl: number; chamadas: number }[];
   dia: { dia: string; brl: number }[];
   usuaria: { usuaria: string; email?: string; brl: number; chamadas: number }[];
@@ -300,6 +302,11 @@ interface LuCursoResp {
     revisadas?: number;
     usd_dia: number;
     usd_mes: number;
+    // (14/10/2026) partição aditiva do custo; usd_dia/usd_mes seguem o TOTAL (o que o teto vê).
+    usd_dia_alunas?: number;
+    usd_mes_alunas?: number;
+    usd_dia_teste?: number;
+    usd_mes_teste?: number;
     teto_dia: number;
   };
 }
@@ -316,6 +323,10 @@ interface LuResp {
     taxa_abstencao_7d: number;
     usd_dia: number;
     usd_mes: number;
+    usd_dia_alunas?: number;
+    usd_mes_alunas?: number;
+    usd_dia_teste?: number;
+    usd_mes_teste?: number;
   };
 }
 
@@ -949,9 +960,23 @@ const FEATURE_LABEL: Record<string, string> = {
 // e scripts no terminal), que antes de 29/07/2026 não era registrado em lugar nenhum.
 const ORIGEM_LABEL: Record<string, string> = {
   produto: 'Produto · alunas',
+  produto_teste: 'Produto · testes',
+  curso: 'Curso · alunas',
+  curso_teste: 'Curso · testes',
   painel: 'Curadoria · painel',
   terminal: 'Terminal · scripts',
 };
+
+// (14/10/2026) Linha «US$ X alunas · US$ Y testes» sob o total de gasto das abas da Lu.
+// Some quando a edge ainda não manda a partição (rollout) — o total continua lá.
+function PartesCusto({ alunas, teste }: { alunas?: number; teste?: number }) {
+  if (alunas == null || teste == null) return null;
+  return (
+    <div style={{ fontSize: 12, color: 'var(--ink-3)', marginTop: 4 }}>
+      US$ {alunas.toFixed(2)} alunas · US$ {teste.toFixed(2)} testes
+    </div>
+  );
+}
 
 // (recorte de tempo) toggle reutilizado por Top usuárias / Por provedor / Por feature.
 type Periodo = 'completo' | 'ano' | 'mes';
@@ -1571,7 +1596,7 @@ function CustoView({ d, onSetSaldo }: { d: Custo; onSetSaldo: (provedor: string,
             <div key={o.origem} style={{ marginBottom: 10 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
                 <span>
-                  {ORIGEM_LABEL[o.origem] ?? o.origem} <small>{o.chamadas} chamadas</small>
+                  {o.rotulo ?? ORIGEM_LABEL[o.origem] ?? o.origem} <small>{o.chamadas} chamadas</small>
                 </span>
                 <strong>{fmt(o.brl)}</strong>
               </div>
@@ -1581,8 +1606,10 @@ function CustoView({ d, onSetSaldo }: { d: Custo; onSetSaldo: (provedor: string,
             </div>
           ))}
           <p style={{ color: 'var(--ink-3)', margin: '10px 0 0', fontSize: 13 }}>
-            Tudo sai da mesma chave da API — o total e o saldo somam as três. Curadoria e
-            terminal são ferramenta nossa, não consumo da aluna.
+            Tudo sai da mesma chave da API — o total e o saldo somam todas as linhas, testes
+            incluídos. Testes são as contas de smoke, do dono e de review das lojas (produto) e as
+            sessões de QA (curso); um teste manual do dono no curso conta como aluna, porque o
+            curso não grava e-mail. Curadoria e terminal são ferramenta nossa, não consumo da aluna.
           </p>
         </div>
       ) : null}
@@ -2220,10 +2247,12 @@ function LuView({
           <div className="pdqfb-kpi">
             <div className="lbl">Gasto hoje</div>
             <div className="val">US$ {d.resumo.usd_dia.toFixed(2)}</div>
+            <PartesCusto alunas={d.resumo.usd_dia_alunas} teste={d.resumo.usd_dia_teste} />
           </div>
           <div className="pdqfb-kpi">
             <div className="lbl">Gasto no mês</div>
             <div className="val">US$ {d.resumo.usd_mes.toFixed(2)}</div>
+            <PartesCusto alunas={d.resumo.usd_mes_alunas} teste={d.resumo.usd_mes_teste} />
           </div>
         </div>
       ) : null}
@@ -2969,10 +2998,12 @@ function LuCursoView({
             US$ {r.usd_dia.toFixed(2)}
             <span style={{ fontSize: '0.55em', opacity: 0.7 }}> / {r.teto_dia.toFixed(2)}</span>
           </div>
+          <PartesCusto alunas={r.usd_dia_alunas} teste={r.usd_dia_teste} />
         </div>
         <div className="pdqfb-kpi">
           <div className="lbl">Gasto no mês</div>
           <div className="val">US$ {r.usd_mes.toFixed(2)}</div>
+          <PartesCusto alunas={r.usd_mes_alunas} teste={r.usd_mes_teste} />
         </div>
       </div>
 
