@@ -245,9 +245,16 @@ const MOTIVOS = {
   'colunas_ambiguas': ['Colunas que não concordam', 'A tabela tem mais de uma coluna e elas não concordam. A leitura não escolheu; os números são os que a aluna digitou.'],
   'energia_incoerente': ['Calorias × macros', 'As calorias não fecham com proteína, carboidrato e gordura (4, 4 e 9 kcal por grama).'],
   'colide': ['Já existe com outros números', 'Já existe na base um alimento com este nome e números diferentes. Ele aparece ao lado para comparar.'],
+  // PEND-18.77-19 (o dono, 10/12/2026): nome diferente, números batendo
+  'possivel_repetido': ['Possível repetido', 'Já existe na base um alimento de outro nome com os mesmos números. O item novo e os parecidos aparecem lado a lado.'],
 };
 // ordem fixa dos selos (spec §3.1): categoria, editado, nome e fotos, tabela, números, energia, colisão
-const ORDEM_MOTIVO = ['categoria_sempre_na_fila:', 'editado_pela_aluna', 'nome_ilegivel', 'fotos_de_produtos_diferentes', 'incompleto', 'ilegivel', 'colunas_ambiguas', 'numero_diverge:', 'energia_incoerente', 'colide'];
+const ORDEM_MOTIVO = ['categoria_sempre_na_fila:', 'editado_pela_aluna', 'nome_ilegivel', 'fotos_de_produtos_diferentes', 'incompleto', 'ilegivel', 'colunas_ambiguas', 'numero_diverge:', 'energia_incoerente', 'colide', 'colide:', 'possivel_repetido:'];
+// o servidor grava `colide:<fonte>` e `possivel_repetido:<fonte>`; o selo e a frase são os do motivo sem a fonte
+const COM_FONTE = ['colide:', 'possivel_repetido:'];
+const motivoSemFonte = (m) => { const p = COM_FONTE.find((x) => m.startsWith(x)); return p ? p.slice(0, -1) : m; };
+const temMotivo = (it, nome) => (it.motivos || []).some((m) => motivoSemFonte(m) === nome);
+const FONTE_NOME = { base: 'tabela de alimentos', off: 'Open Food Facts', alimento_geral: 'base de todas' };
 const ACAO_NOME = { aprovar: 'Aprovar para todas', editar_aprovar: 'Editar e aprovar', deixar_so: 'Deixar só para a aluna', recusar: 'Recusar', retirar: 'Retirar', entrou_sozinho: T['P68-38'] };
 const VAGA_NOME = { frente: 'Frente', tabela: 'Tabela', outra: 'Outra' };
 const CAMPOS = ['kcal', 'ptn', 'cho', 'lip', 'fib'];
@@ -435,12 +442,12 @@ function ordenarMotivos(ms) {
   return [...ms].sort((a, b) => pos(a) - pos(b));
 }
 function seloDe(m) {
-  if (MOTIVOS[m]) return MOTIVOS[m][0];
+  if (MOTIVOS[motivoSemFonte(m)]) return MOTIVOS[motivoSemFonte(m)][0];
   if (m.startsWith('numero_diverge:') && CAMPO_NOME[m.slice(15)]) return `${CAMPO_NOME[m.slice(15)]} difere`;
   return `Motivo: ${m}`; // motivo que a página não conhece aparece CRU e não some (AC-7)
 }
 function fraseDe(m) {
-  if (MOTIVOS[m]) return MOTIVOS[m][1];
+  if (MOTIVOS[motivoSemFonte(m)]) return MOTIVOS[motivoSemFonte(m)][1];
   if (m.startsWith('numero_diverge:') && CAMPO_NOME[m.slice(15)]) return `${CAMPO_NOME[m.slice(15)]} difere. A diferença está realçada.`;
   return `Motivo: ${m}`;
 }
@@ -519,7 +526,7 @@ function diverge(it, campo, lido, salvo) {
 
 function tabelaLidoSalvo(it) {
   const lidos = it.lidos || {}; const salvos = it.salvos || {};
-  const temColide = it.colide && (it.motivos || []).includes('colide');
+  const temColide = it.colide && temMotivo(it, 'colide');
   const nl = nomeLido(it);
   const linhaNome = (() => {
     const dif = nl != null && (it.motivos || []).includes('editado_pela_aluna') && nl !== it.nome_salvo;
@@ -542,8 +549,29 @@ function tabelaLidoSalvo(it) {
   });
   return `<table id="tabela-lido-salvo"><caption>${escapeHtml(T['P68-13'])}</caption><thead><tr><th scope="col"><span class="so-leitor">Campo</span></th>` +
     '<th scope="col">Lido na foto</th><th scope="col">Salvo pela aluna</th><th scope="col"><span class="so-leitor">Diferença</span></th>' +
-    (temColide ? `<th scope="col">Já na base${it.colide.fonte ? ` (${escapeHtml(it.colide.fonte)})` : ''}</th>` : '') +
+    (temColide ? `<th scope="col">Já na base${it.colide.fonte ? ` (${escapeHtml(FONTE_NOME[it.colide.fonte] || it.colide.fonte)})` : ''}</th>` : '') +
     `</tr></thead><tbody>${linhaNome}${linhas.join('')}</tbody></table>`;
+}
+
+/** «Possível repetido» (PEND-18.77-19): o item novo e os candidatos lado a lado, com nome, marca e números por 100. */
+function tabelaRepetido(it) {
+  const cands = it.colide && Array.isArray(it.colide.candidatos) ? it.colide.candidatos : [];
+  if (!temMotivo(it, 'possivel_repetido') || !cands.length) return '';
+  const ids = it.identificadores || [];
+  const marcaNova = (ids.find((i) => i.marca) || {}).marca || null;
+  const salvos = it.salvos || {};
+  const cel = (v) => (v == null || v === '' ? `<span class="nao-lido">${escapeHtml(T['P68-16'])}</span>` : escapeHtml(v));
+  const linhas = [
+    ['Nome', it.nome_salvo, (c) => c.nome],
+    ['Marca', marcaNova, (c) => c.marca],
+    ...CAMPOS.map((k) => [CAMPO_NOME[k], fmtCampo(k, salvos[k]), (c) => (c.por100 ? fmtCampo(k, c.por100[k]) : null)]),
+  ];
+  return `<table id="tabela-repetido"><caption>Possível repetido: o novo e os parecidos (${escapeHtml(baseTxt(it.base))})</caption>` +
+    '<thead><tr><th scope="col"><span class="so-leitor">Dado</span></th><th scope="col">Novo (da aluna)</th>' +
+    cands.map((c) => `<th scope="col">Já na base${c.fonte ? ` (${escapeHtml(FONTE_NOME[c.fonte] || c.fonte)})` : ''}</th>`).join('') +
+    '</tr></thead><tbody>' +
+    linhas.map(([rot, novo, de]) => `<tr><th scope="row">${escapeHtml(rot)}</th><td>${cel(novo)}</td>${cands.map((c) => `<td>${cel(de(c))}</td>`).join('')}</tr>`).join('') +
+    '</tbody></table>';
 }
 
 function tabelaIdentificadores(it) {
@@ -601,6 +629,7 @@ function renderDetalhe(aviso) {
     (frases ? `<ul id="frases">${frases}</ul>` : '') +
     (it.preparado ? `<p class="apoio">${escapeHtml(T['P68-68'])}</p>` : '') +
     `<div id="area-numeros">${tabelaLidoSalvo(it)}</div>` +
+    tabelaRepetido(it) +
     (it.conta_c4 != null ? `<p class="apoio" id="conta-c4">${escapeHtml(t('P68-17', { x: fmtNum(it.conta_c4) }))}</p>` : '') +
     (emRevisao && !paraTodas ? `<p class="apoio" id="sem-prova">${escapeHtml(T['P68-76'])}</p>` : '') +
     (emRevisao ? `<fieldset class="decisoes" id="grupo-decisao" role="group" aria-label="${escapeHtml(T['P68-18'])}">` +
