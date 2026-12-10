@@ -1,0 +1,1016 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>DQFB · Revisão · Alimentos das alunas</title>
+<!--
+  PAINEL DE REVISÃO DOS ALIMENTOS DAS ALUNAS (LOCAL) — Story 18.76, F2 da 18.68.
+  Abra com 2 cliques (file://). A página não tem segredo: a credencial é digitada, fica só em sessionStorage
+  (some quando a aba fecha) e vai no cabeçalho x-painel-credencial de cada chamada à função painel-alimento.
+  Spec: docs/ux/2026-12-08-18.68-painel-da-nutri.md. Contrato: nota do @architect §15.
+  A página MOSTRA o que o servidor calculou; a única conta feita aqui é a informativa 4·P+4·C+9·G do Editar.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet"/>
+<style>
+:root{
+  --pinky:#CE3B87;--velvet:#881D28;
+  --cream-50:#FBF3F4;--cream-200:#F5E6E8;--off:#F8F4F3;--paper:#FFFFFF;
+  --ink:#1A1416;--ink-2:#4E3F44;--ink-3:#8E7E83;--ink-4:#C9BDC0;--hairline:rgba(26,20,22,0.08);
+  --success:#2F7A5A;
+  --font-display:"Cormorant Garamond",Georgia,serif;
+  --font-body:"Outfit",-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif;
+  --font-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*,*:before,*:after{box-sizing:border-box;}
+html,body{margin:0;padding:0;background:var(--off);color:var(--ink);font-family:var(--font-body);font-size:1rem;}
+.wrap{max-width:68.75rem;margin:0 auto;padding:1.75rem 1.5rem 4rem;}
+.topo{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;}
+.eyebrow{font-family:var(--font-mono);font-size:0.75rem;letter-spacing:0.18em;text-transform:uppercase;color:var(--ink-2);}
+h1{font-family:var(--font-display);font-weight:600;font-size:2.5rem;line-height:1;margin:0.375rem 0 0;}
+h2{font-family:var(--font-display);font-weight:600;font-size:1.625rem;margin:0.5rem 0;}
+h3{font-size:1rem;margin:0 0 0.25rem;}
+p,li,td,th,label,input,textarea,button{font-size:0.875rem;}
+.apoio{color:var(--ink-2);}
+.rotulo{font-size:0.75rem;color:var(--ink-2);}
+.eu{color:var(--ink-2);display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;}
+.cartao{background:var(--paper);border:1px solid var(--hairline);border-radius:1rem;padding:1.25rem;margin:1rem 0;}
+.aviso{background:var(--paper);color:var(--ink);border:1px solid var(--ink-3);border-radius:0.75rem;padding:1rem;line-height:1.5;}
+.b{font-family:var(--font-body);font-size:0.875rem;font-weight:600;background:var(--paper);color:var(--ink);border:1px solid var(--ink-3);border-radius:999px;padding:0.75rem 1rem;min-height:2.75rem;min-width:2.75rem;cursor:pointer;}
+.b.pink{background:var(--pinky);color:#FFFFFF;border-color:var(--pinky);}
+.b.velvet{color:var(--velvet);}
+.b[aria-pressed="true"]{background:var(--cream-200);color:var(--ink);}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px;}
+input,textarea{font-family:var(--font-body);background:var(--paper);color:var(--ink);border:1px solid var(--ink-3);border-radius:0.5rem;padding:0.625rem 0.75rem;min-height:2.75rem;}
+input[aria-invalid="true"],textarea[aria-invalid="true"]{border-color:var(--velvet);}
+.erro{color:var(--velvet);font-weight:600;}
+.tabs{display:flex;gap:0.5rem;margin:1.125rem 0 1.375rem;border-bottom:1px solid var(--hairline);}
+.tab{font-family:var(--font-body);font-size:0.875rem;color:var(--ink-2);background:none;border:none;border-bottom:2px solid transparent;padding:0.75rem 0.5rem;min-height:2.75rem;cursor:pointer;}
+.tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--velvet);font-weight:600;}
+.item-linha{display:block;width:100%;text-align:left;background:var(--paper);color:var(--ink);border:1px solid var(--hairline);border-radius:1rem;padding:1rem;margin:0 0 0.75rem;cursor:pointer;}
+.selo{display:inline-block;background:var(--cream-200);color:var(--ink);border-radius:999px;padding:0.25rem 0.625rem;margin:0.25rem 0.25rem 0 0;font-size:0.75rem;}
+.so-leitor{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;}
+.detalhe-grade{display:grid;grid-template-columns:1fr;gap:1.25rem;}
+@media(min-width:1000px){.detalhe-grade{grid-template-columns:minmax(0,30rem) 1fr;}}
+.foto-grande{display:block;max-width:100%;width:30rem;max-height:30rem;object-fit:contain;background:var(--cream-50);border-radius:0.75rem;}
+.miniaturas{display:flex;gap:0.5rem;flex-wrap:wrap;margin:0.5rem 0;}
+table{width:100%;border-collapse:collapse;}
+caption{text-align:left;color:var(--ink-2);padding:0.5rem 0;}
+th{text-align:left;color:var(--ink-2);font-weight:600;padding:0.5rem 0.375rem;border-bottom:1px solid var(--hairline);}
+td{padding:0.5rem 0.375rem;border-bottom:1px solid var(--hairline);font-family:var(--font-mono);font-size:0.9375rem;}
+tr.difere{background:var(--cream-200);border-left:3px solid var(--velvet);}
+.difere-txt{color:var(--velvet);font-weight:700;}
+.nao-lido{color:var(--ink-2);font-style:italic;}
+.decisoes{display:flex;gap:0.5rem;flex-wrap:wrap;margin:1rem 0;border:none;padding:0;}
+.decisoes[hidden]{display:none;}
+.retirado{background:var(--cream-50);}
+.motivo-1linha{max-width:18rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+dialog{border:1px solid var(--ink-3);border-radius:1rem;padding:1.25rem;max-width:40rem;width:calc(100% - 2rem);color:var(--ink);background:var(--paper);}
+dialog::backdrop{background:rgba(26,20,22,0.4);}
+.dlg-botoes{display:flex;justify-content:flex-end;gap:0.5rem;margin-top:1rem;}
+.campo{display:flex;flex-direction:column;gap:0.25rem;margin:0.5rem 0;}
+.citacao{color:var(--ink-2);border-left:3px solid var(--ink-3);padding-left:0.75rem;}
+.foto-ampla{overflow:auto;max-height:70vh;}
+.foto-ampla img{max-width:none;}
+@media(max-width:20rem){.wrap{padding:1rem 0.5rem;}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="topo">
+  <div>
+    <div class="eyebrow">DQFB · Revisão</div>
+    <h1>Alimentos das alunas</h1>
+  </div>
+  <div class="eu" id="topo-eu" hidden>
+    <span>Você: <strong id="eu-nome"></strong></span>
+    <button class="b" id="atualizar" type="button">Atualizar</button>
+    <button class="b" id="sair" type="button">Sair</button>
+  </div>
+</header>
+
+<main>
+  <section id="entrada" class="cartao">
+    <p class="aviso" id="p-aviso"></p>
+    <div class="campo">
+      <label for="credencial" id="credencial-rotulo"></label>
+      <div style="display:flex;gap:0.5rem;flex-wrap:wrap">
+        <input id="credencial" type="password" autocomplete="off" spellcheck="false" aria-describedby="credencial-ajuda entrada-erro"/>
+        <button class="b" id="mostrar" type="button" aria-pressed="false">Mostrar</button>
+      </div>
+      <p class="apoio" id="credencial-ajuda"></p>
+    </div>
+    <button class="b pink" id="entrar" type="button">Entrar</button>
+    <p class="erro" id="entrada-erro" role="alert"></p>
+  </section>
+
+  <section id="painel" hidden>
+    <div role="tablist" class="tabs" aria-label="Seções do painel">
+      <button class="tab" role="tab" id="tab-fila" aria-controls="p-fila" aria-selected="true" type="button">Fila</button>
+      <button class="tab" role="tab" id="tab-base" aria-controls="p-base" aria-selected="false" tabindex="-1" type="button">Na base</button>
+      <button class="tab" role="tab" id="tab-hist" aria-controls="p-hist" aria-selected="false" tabindex="-1" type="button">Histórico</button>
+    </div>
+    <p id="status" role="status" class="apoio"></p>
+    <div id="alerta" role="alert" class="erro"></div>
+    <button class="b" id="tentar" type="button" hidden>Tentar de novo</button>
+
+    <div role="tabpanel" id="p-fila" aria-labelledby="tab-fila">
+      <div id="fila-lista"></div>
+      <div id="detalhe" hidden></div>
+    </div>
+    <div role="tabpanel" id="p-base" aria-labelledby="tab-base" hidden>
+      <div class="campo">
+        <label for="base-busca" id="base-busca-rotulo"></label>
+        <div style="display:flex;gap:0.5rem;flex-wrap:wrap"><input id="base-busca" type="search"/><button class="b" id="base-buscar" type="button">Buscar</button></div>
+      </div>
+      <div id="base-lista"></div>
+      <button class="b" id="base-mais" type="button" hidden>Mostrar mais</button>
+    </div>
+    <div role="tabpanel" id="p-hist" aria-labelledby="tab-hist" hidden>
+      <div id="hist-filtro" class="decisoes" role="group" aria-label="Filtrar por pessoa"></div>
+      <div id="hist-tabela"></div>
+      <button class="b" id="hist-mais" type="button" hidden>Mostrar mais</button>
+      <div id="hist-detalhe"></div>
+    </div>
+  </section>
+</main>
+</div>
+
+<dialog id="dlg-acao" aria-labelledby="dlg-acao-titulo"></dialog>
+<dialog id="dlg-foto" aria-label="Foto ampliada"></dialog>
+<dialog id="dlg-inativo" role="alertdialog" aria-labelledby="dlg-inativo-texto">
+  <p id="dlg-inativo-texto"></p>
+  <p role="timer" aria-live="off" id="dlg-inativo-contagem"></p>
+  <div class="dlg-botoes"><button class="b pink" id="continuar" type="button">Continuar</button></div>
+</dialog>
+
+<script>
+'use strict';
+(function () {
+// ── configuração ────────────────────────────────────────────────────────────────────────────────────────────────
+const BASE = 'https://xwiomidydfappnrrsjqh.supabase.co/functions/v1/painel-alimento';
+const CHAVE_SESSAO = 'painel-alimento-credencial';
+const CABECALHO = 'x-painel-credencial';
+const INATIVO_AVISO_MS = 29 * 60 * 1000;
+const INATIVO_FECHA_MS = 30 * 60 * 1000;
+const config = { esperaMs: 1500 };
+
+// ── textos internos (spec do painel §11; P68-78 = P-AVISO da 18.68, parecer do @legal-chief; F68-51 aprovado pela Fran) ────
+const T = {
+  'P68-78': 'Este painel mostra alimentos e fotos enviados por alunas do app. Use o que vir aqui só para revisar os alimentos: não copie, não baixe, não fotografe a tela e não compartilhe. Se uma foto mostrar algo além do rótulo, não use essa informação e decida o alimento normalmente; a foto é apagada depois da decisão. Para entrar, você usa uma credencial só sua. Guardamos o seu nome, que fica no registro de cada decisão que você tomar, e, por segurança, um código feito a partir do endereço de rede de cada tentativa de entrada, apagado em 24 horas. Não guardamos o seu e-mail, telefone nem CPF. Dúvidas sobre os seus dados: privacidade@francielecaleffi.com.br.',
+  'F68-51': 'Este alimento foi revisado e os números não conferem com o rótulo. Corrija os números ou cadastre de novo.',
+  'P68-01': 'Credencial',
+  'P68-02': 'A credencial é pessoal. Ela fica só nesta aba e some quando a aba fecha.',
+  'P68-03': 'Credencial não reconhecida. Confira se colou inteira, sem espaço no fim.',
+  'P68-04': 'Esta credencial não tem acesso à revisão de alimentos.',
+  'P68-05': 'Muitas tentativas seguidas. Espere alguns minutos e tente de novo.',
+  'P68-06': 'Não deu para carregar agora. Confira a conexão e tente de novo.',
+  'P68-07': 'A credencial deixou de valer. Entre de novo com a credencial atual.',
+  'P68-08': 'O painel vai fechar por inatividade em 60 segundos.',
+  'P68-09': 'O painel fechou por inatividade. Entre de novo para continuar.',
+  'P68-10': '{n} alimentos esperando revisão',
+  'P68-10-um': '1 alimento esperando revisão',
+  'P68-11': '{n} fotos',
+  'P68-11-um': '1 foto',
+  'P68-12': 'Foto {i} de {n} enviada pela aluna: {Frente, Tabela ou Outra}',
+  'P68-13': 'O que a leitura tirou da foto e o que a aluna salvou',
+  'P68-14': 'não lido',
+  'P68-15': 'Dados impressos nas fotos',
+  'P68-16': 'não aparece',
+  'P68-17': 'Calorias pelos macros: {x} kcal',
+  'P68-18': 'Decisão',
+  'P68-20': 'A foto não carregou.',
+  'P68-21': 'A foto já foi apagada. Os números lidos continuam aqui.',
+  'P68-22': 'Aprovar para todas as alunas?',
+  'P68-23': '{nome} passa a aparecer na busca de todas as alunas com estes números.',
+  'P68-24': 'Aprovar com os seus números?',
+  'P68-25': '{nome} passa a aparecer na busca de todas as alunas com os números abaixo. A aluna que cadastrou também passa a ver estes números. Os dias que ela já lançou ficam como estão.',
+  'P68-26': 'Deixar só para a aluna?',
+  'P68-27': '{nome} não entra na busca das outras alunas. A aluna que cadastrou continua usando, sem aviso.',
+  'P68-28': 'Recusar este alimento?',
+  'P68-29': '{nome} não entra na busca das outras alunas. No app da aluna que cadastrou, ele fica marcado com o aviso abaixo e não pode ser lançado até ela corrigir os números ou cadastrar de novo. Os dias que ela já lançou ficam como estão.',
+  'P68-30': 'Nenhum alimento esperando revisão.',
+  'P68-31-motivo': 'Motivo (fica no registro; não vai à aluna)',
+  'P68-31-obs': 'Observação (opcional; fica no registro; não vai à aluna)',
+  'P68-32': 'Escreva o motivo para continuar.',
+  'P68-33': 'Usar os números lidos',
+  'P68-34': 'Usar os números da aluna',
+  'P68-35': 'Algum número passou do limite do cadastro. Confira os campos.',
+  'P68-36': 'Descartar os números que você mudou?',
+  'P68-37': 'Buscar alimento pelo nome',
+  'P68-38': 'Entrou sozinho',
+  'P68-39': 'Aprovado por {nome} em {data}',
+  'P68-54': 'Retirar da base de todas?',
+  'P68-54-texto': '{nome} sai da busca de todas as alunas.',
+  'P68-55': 'Os dias que elas já lançaram ficam como estão.',
+  'P68-56': 'A aluna que cadastrou continua com o alimento dela.',
+  'P68-57': 'Não deu para contar agora quantas alunas usaram. Os dias que elas já lançaram ficam como estão.',
+  'P68-58': 'Decisões, da mais recente para a mais antiga',
+  'P68-59': 'Decisões sobre este item',
+  'P68-60': 'Nenhuma decisão ainda.',
+  'P68-61': 'Última decisão: {nome}, {data e hora}.',
+  'P68-62': 'Carregando…',
+  'P68-63': 'Não deu para confirmar se a decisão foi gravada. A página vai conferir.',
+  'P68-64': '{nome} já decidiu este alimento às {hora}: {ação}.',
+  'P68-65': '{nome} já retirou este alimento às {hora}.',
+  'P68-66': 'Decisão gravada: {ação}, {nome do alimento}.',
+  'P68-67': 'Produto pronto',
+  'P68-68': 'A tabela da caixa só traz os valores do produto pronto. Os números lidos e os salvos são do pronto, como a Fran decidiu em 08/12.',
+  'P68-69': 'Este alimento saiu da fila em {data e hora}, sem decisão de ninguém: a aluna o apagou, retirou o consentimento ou acabou o prazo da fila. Não há mais o que decidir.',
+  'P68-70': 'Régua',
+  'P68-71': 'Entrou sozinho: a conferência automática não achou problema. Ninguém decidiu este alimento.',
+  'P68-72': 'Escreva o nome do alimento.',
+  'P68-73': 'O nome ficou longo demais. Encurte para continuar.',
+  'P68-74': 'Digite só o número, com vírgula se precisar.',
+  'P68-75': 'O texto ficou longo demais. Encurte para continuar.',
+  // P68-76 e P68-77 (PEND-18.76-14, a6aa6ef1c): só os literais; o uso espera a PEND-18.76-13 (função da PEND-18.76-12)
+  'P68-76': 'Este alimento não foi enviado para a base de todas. Ele pode ficar só com a aluna que cadastrou ou ser recusado.',
+  'P68-77': 'Este alimento não foi enviado para a base de todas, então não pode ir para todas. Nada foi gravado. Ele pode ficar só com a aluna que cadastrou ou ser recusado.',
+  'retirado-por': 'Retirado por {nome} em {data}',
+  'usaram-n': '{n} alunas usaram',
+  'usaram-1': '1 aluna usou',
+  'usaram-0': 'Nenhuma aluna usou',
+};
+
+// Os motivos (spec §3.2, P68-40 a P68-52): selo e frase. As frases NÃO citam número de limite (AC-7).
+const CAMPO_NOME = { kcal: 'Energia', ptn: 'Proteína', cho: 'Carboidrato', lip: 'Gordura', fib: 'Fibra' };
+const MOTIVOS = {
+  'categoria_sempre_na_fila:alcool': ['Bebida alcoólica', 'Bebida alcoólica sempre passa por revisão, mesmo com o rótulo batendo.'],
+  'categoria_sempre_na_fila:suplemento': ['Suplemento', 'Suplemento sempre passa por revisão, mesmo com o rótulo batendo.'],
+  'categoria_sempre_na_fila:formula_infantil': ['Fórmula infantil', 'Fórmula infantil sempre passa por revisão, mesmo com o rótulo batendo.'],
+  'editado_pela_aluna': ['Editado pela aluna', 'A aluna mudou o que a leitura trouxe. As diferenças estão realçadas.'],
+  'nome_ilegivel': ['Nome não lido', 'Nenhuma foto mostra o nome do produto de forma legível. O nome é o que a aluna digitou.'],
+  'fotos_de_produtos_diferentes': ['Fotos de produtos diferentes?', 'Um dado impresso aparece em duas fotos com valores diferentes. Confira se as fotos são do mesmo produto.'],
+  'incompleto': ['Tabela incompleta', 'A foto não mostra todos os cinco números. Os que faltavam foram digitados pela aluna.'],
+  'ilegivel': ['Tabela ilegível', 'A leitura não conseguiu tirar os números das fotos.'],
+  'colunas_ambiguas': ['Colunas que não concordam', 'A tabela tem mais de uma coluna e elas não concordam. A leitura não escolheu; os números são os que a aluna digitou.'],
+  'energia_incoerente': ['Calorias × macros', 'As calorias não fecham com proteína, carboidrato e gordura (4, 4 e 9 kcal por grama).'],
+  'colide': ['Já existe com outros números', 'Já existe na base um alimento com este nome e números diferentes. Ele aparece ao lado para comparar.'],
+};
+// ordem fixa dos selos (spec §3.1): categoria, editado, nome e fotos, tabela, números, energia, colisão
+const ORDEM_MOTIVO = ['categoria_sempre_na_fila:', 'editado_pela_aluna', 'nome_ilegivel', 'fotos_de_produtos_diferentes', 'incompleto', 'ilegivel', 'colunas_ambiguas', 'numero_diverge:', 'energia_incoerente', 'colide'];
+const ACAO_NOME = { aprovar: 'Aprovar para todas', editar_aprovar: 'Editar e aprovar', deixar_so: 'Deixar só para a aluna', recusar: 'Recusar', retirar: 'Retirar', entrou_sozinho: T['P68-38'] };
+const VAGA_NOME = { frente: 'Frente', tabela: 'Tabela', outra: 'Outra' };
+const CAMPOS = ['kcal', 'ptn', 'cho', 'lip', 'fib'];
+
+// ── estado ──────────────────────────────────────────────────────────────────────────────────────────────────────
+let NOME = '';
+let FILA = [];
+let ITEM = null;            // o item aberto no detalhe
+let edicao = null;          // { fila_id, valores } — a edição em curso, só em memória
+let edicaoGuardada = null;  // a que sobreviveu a um 401 / à inatividade (spec §2.3)
+let ultimaAtividade = Date.now();
+let entrou = false;
+let baseItens = []; let basePagina = 1;
+let histPagina = 1; let histPessoa = null; let histLinhas = []; const pessoasVistas = new Set();
+
+const $ = (id) => document.getElementById(id);
+const escapeHtml = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const t = (id, v) => String(T[id]).replace(/\{([^}]+)\}/g, (m, k) => (v && k in v ? String(v[k]) : m));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const fmtNum = (n, casas) => (typeof n === 'number' ? n.toLocaleString('pt-BR', { minimumFractionDigits: casas == null ? 0 : casas, maximumFractionDigits: 1 }) : '');
+const unidadeDe = (c) => (c === 'kcal' ? 'kcal' : 'g');
+const fmtCampo = (c, n) => (n == null ? null : `${fmtNum(n)} ${unidadeDe(c)}`);
+const BR = { timeZone: 'America/Sao_Paulo' };
+const fmtData = (iso) => new Date(iso).toLocaleDateString('pt-BR', BR);
+const fmtHora = (iso) => new Date(iso).toLocaleTimeString('pt-BR', { ...BR, hour: '2-digit', minute: '2-digit' });
+const fmtDataHora = (iso) => `${fmtData(iso)} ${fmtHora(iso)}`;
+const timeEl = (iso, txt) => `<time datetime="${escapeHtml(iso)}" title="${escapeHtml(fmtDataHora(iso))} (Brasília)">${escapeHtml(txt)}</time>`;
+const baseTxt = (b) => (b === '100ml' ? 'por 100 mL' : 'por 100 g');
+const usaramTxt = (n) => (n === 0 ? T['usaram-0'] : n === 1 ? T['usaram-1'] : t('usaram-n', { n }));
+
+function anunciar(msg) { $('status').textContent = msg || ''; }
+function alertar(msg, tentar) {
+  $('alerta').textContent = msg || '';
+  $('tentar').hidden = !tentar;
+  $('tentar').onclick = tentar || null;
+}
+
+// ── a chamada à função ──────────────────────────────────────────────────────────────────────────────────────────
+class Sessao401 extends Error {}
+class SemRede extends Error {}
+
+/** GET com 3 tentativas em 5xx e em falha de rede (o cold start de 546). 401 em QUALQUER chamada fecha a sessão. */
+async function api(caminho, opts) {
+  const o = opts || {};
+  const cred = o.credencial != null ? o.credencial : sessionStorage.getItem(CHAVE_SESSAO);
+  const repetir = o.repetir !== false;
+  for (let tent = 0; tent < 3; tent++) {
+    let r;
+    try {
+      r = await fetch(BASE + caminho, {
+        method: o.corpo ? 'POST' : 'GET',
+        headers: Object.assign({ [CABECALHO]: cred || '' }, o.corpo ? { 'content-type': 'application/json' } : {}),
+        body: o.corpo ? JSON.stringify(o.corpo) : undefined,
+        cache: 'no-store',
+      });
+    } catch (e) {
+      if (repetir && tent < 2) { await sleep(config.esperaMs); continue; }
+      throw new SemRede('rede');
+    }
+    if (r.status === 401 && !o.entrando) { sessaoExpirada(); throw new Sessao401('401'); }
+    if (r.status >= 500 && repetir && tent < 2) { await sleep(config.esperaMs); continue; }
+    let corpo = null;
+    try { corpo = await r.json(); } catch (e) { corpo = null; }
+    return { status: r.status, corpo };
+  }
+}
+
+// ── entrada, saída, sessão ──────────────────────────────────────────────────────────────────────────────────────
+function mostrarEntrada(msg) {
+  entrou = false;
+  $('painel').hidden = true; $('topo-eu').hidden = true; $('entrada').hidden = false;
+  $('p-aviso').textContent = T['P68-78']; // a cada carga da tela de entrada (AC-15)
+  $('entrada-erro').textContent = msg || '';
+  $('credencial').setAttribute('aria-invalid', 'false');
+}
+
+function limparPagina() {
+  for (const id of ['fila-lista', 'detalhe', 'base-lista', 'hist-tabela', 'hist-detalhe', 'hist-filtro']) $(id).innerHTML = '';
+  $('detalhe').hidden = true; $('fila-lista').hidden = false;
+  FILA = []; ITEM = null; baseItens = []; histLinhas = []; pessoasVistas.clear(); NOME = '';
+  $('eu-nome').textContent = '';
+  anunciar(''); alertar('');
+}
+
+function fecharDialogos() {
+  for (const d of document.querySelectorAll('dialog')) if (d.open) d.close();
+}
+
+function guardarEdicaoEmCurso() {
+  if (edicao) { lerEdicaoDoFormulario(); edicaoGuardada = { fila_id: edicao.fila_id, valores: Object.assign({}, edicao.valores) }; }
+}
+
+function sair(msg) {
+  sessionStorage.removeItem(CHAVE_SESSAO);
+  fecharDialogos();
+  limparPagina();
+  edicao = null;
+  mostrarEntrada(msg);
+}
+
+/** 401 depois de entrar: apaga a credencial, fecha diálogo, volta à entrada com P68-07; a edição fica em memória. */
+function sessaoExpirada() {
+  guardarEdicaoEmCurso();
+  sair(T['P68-07']);
+  $('credencial').focus();
+}
+
+async function entrar() {
+  const cred = $('credencial').value;
+  $('entrada-erro').textContent = T['P68-62'];
+  let r;
+  try {
+    r = await api('?eu=1', { credencial: cred, entrando: true });
+  } catch (e) {
+    $('entrada-erro').textContent = T['P68-06'];
+    return;
+  }
+  if (r.status === 200 && r.corpo && typeof r.corpo.nome === 'string') {
+    sessionStorage.setItem(CHAVE_SESSAO, cred);
+    $('credencial').value = '';
+    abrirPainel(r.corpo.nome);
+    return;
+  }
+  const msg = r.status === 401 ? T['P68-03'] : r.status === 403 ? T['P68-04'] : r.status === 429 ? T['P68-05'] : T['P68-06'];
+  $('entrada-erro').textContent = msg;
+  if (r.status === 401) { $('credencial').setAttribute('aria-invalid', 'true'); $('credencial').focus(); }
+}
+
+async function abrirPainel(nome) {
+  NOME = nome; // o nome que o SERVIDOR devolveu, nunca o digitado
+  entrou = true;
+  ultimaAtividade = Date.now();
+  $('eu-nome').textContent = NOME;
+  $('entrada').hidden = true; $('painel').hidden = false; $('topo-eu').hidden = false;
+  mostrarAba('fila');
+  await carregarFila();
+  if (edicaoGuardada) {
+    const g = edicaoGuardada; edicaoGuardada = null;
+    await abrirItem(g.fila_id);
+    if (ITEM && ITEM.fila_id === g.fila_id && ITEM.situacao === 'em_revisao') abrirEdicao(g.valores);
+  }
+}
+
+// ── inatividade (spec §2.3): aviso aos 29 min, fecha aos 30 ─────────────────────────────────────────────────────
+function atividade() { if (entrou && !$('dlg-inativo').open) ultimaAtividade = Date.now(); }
+function tick() {
+  if (!entrou) return;
+  const parado = Date.now() - ultimaAtividade;
+  if (parado >= INATIVO_FECHA_MS) {
+    guardarEdicaoEmCurso();
+    sair(T['P68-09']);
+    return;
+  }
+  if (parado >= INATIVO_AVISO_MS) {
+    const d = $('dlg-inativo');
+    if (!d.open) { $('dlg-inativo-texto').textContent = T['P68-08']; abrirDialogo(d); $('continuar').focus(); }
+    $('dlg-inativo-contagem').textContent = `${Math.max(0, Math.ceil((INATIVO_FECHA_MS - parado) / 1000))} s`;
+  }
+}
+
+function abrirDialogo(d) {
+  if (typeof d.showModal === 'function') d.showModal(); else d.setAttribute('open', '');
+}
+function fecharDialogo(d) {
+  if (typeof d.close === 'function') d.close(); else d.removeAttribute('open');
+}
+
+// ── abas (role=tablist com setas) ──────────────────────────────────────────────────────────────────────────────
+const ABAS = { fila: ['tab-fila', 'p-fila'], base: ['tab-base', 'p-base'], hist: ['tab-hist', 'p-hist'] };
+function mostrarAba(nome) {
+  for (const [k, [tab, painel]] of Object.entries(ABAS)) {
+    const on = k === nome;
+    $(tab).setAttribute('aria-selected', on ? 'true' : 'false');
+    $(tab).tabIndex = on ? 0 : -1;
+    $(painel).hidden = !on;
+  }
+  anunciar(''); alertar('');
+  if (nome === 'base' && !baseItens.length) carregarBase(true);
+  if (nome === 'hist') carregarHistorico(true);
+}
+
+// ── a fila ──────────────────────────────────────────────────────────────────────────────────────────────────────
+function ordenarMotivos(ms) {
+  const pos = (m) => { const i = ORDEM_MOTIVO.findIndex((p) => (p.endsWith(':') ? m.startsWith(p) : m === p)); return i < 0 ? 99 : i; };
+  return [...ms].sort((a, b) => pos(a) - pos(b));
+}
+function seloDe(m) {
+  if (MOTIVOS[m]) return MOTIVOS[m][0];
+  if (m.startsWith('numero_diverge:') && CAMPO_NOME[m.slice(15)]) return `${CAMPO_NOME[m.slice(15)]} difere`;
+  return `Motivo: ${m}`; // motivo que a página não conhece aparece CRU e não some (AC-7)
+}
+function fraseDe(m) {
+  if (MOTIVOS[m]) return MOTIVOS[m][1];
+  if (m.startsWith('numero_diverge:') && CAMPO_NOME[m.slice(15)]) return `${CAMPO_NOME[m.slice(15)]} difere. A diferença está realçada.`;
+  return `Motivo: ${m}`;
+}
+function selosHtml(it) {
+  const s = ordenarMotivos(it.motivos || []).map((m) => `<span class="selo">${escapeHtml(seloDe(m))}</span>`);
+  if (it.preparado) s.push(`<span class="selo">${escapeHtml(T['P68-67'])}</span>`);
+  return s.join('');
+}
+function haDias(iso) {
+  const d = Math.floor((Date.now() - Date.parse(iso)) / 86400000);
+  return d <= 0 ? 'hoje' : d === 1 ? 'há 1 dia' : `há ${d} dias`;
+}
+
+async function carregarFila() {
+  anunciar(T['P68-62']);
+  let r;
+  try { r = await api('?fila'); } catch (e) { if (e instanceof Sessao401) return; anunciar(''); alertar(T['P68-06'], carregarFila); return; }
+  anunciar('');
+  if (r.status !== 200 || !r.corpo) { alertar(T['P68-06'], carregarFila); return; }
+  alertar('');
+  FILA = Array.isArray(r.corpo.itens) ? r.corpo.itens : [];
+  renderFila(r.corpo.ultima_decisao || null);
+}
+
+/** P68-11, à vista na linha da fila (spec §3.1, desde 09/12). */
+function nFotosTxt(n) { return Number(n) === 1 ? T['P68-11-um'] : t('P68-11', { n: Number(n) || 0 }); }
+function cabecalhoFila(n) { return n === 1 ? T['P68-10-um'] : t('P68-10', { n }); }
+
+function renderFila(ultima) {
+  const el = $('fila-lista');
+  if (!FILA.length) {
+    el.innerHTML = `<h2 id="fila-cabecalho" tabindex="-1">${escapeHtml(T['P68-30'])}</h2>` +
+      (ultima ? `<p class="apoio">${escapeHtml(t('P68-61', { nome: ultima.quem, 'data e hora': fmtDataHora(ultima.quando) }))}</p>` : '');
+    return;
+  }
+  el.innerHTML = `<h2 id="fila-cabecalho" tabindex="-1">${escapeHtml(cabecalhoFila(FILA.length))}</h2>` + FILA.map((it) =>
+    `<article><button class="item-linha" type="button" data-fila="${Number(it.fila_id)}">` +
+    `<h3>${escapeHtml(it.nome_salvo)}</h3>` +
+    `<span class="apoio">${escapeHtml(baseTxt(it.base))} · <span class="n-fotos">${escapeHtml(nFotosTxt(it.n_fotos))}</span> · ${timeEl(it.criada_em, haDias(it.criada_em))}</span><br/>` +
+    `${selosHtml(it)}</button></article>`).join('');
+  for (const b of el.querySelectorAll('button[data-fila]')) b.onclick = () => abrirItem(Number(b.dataset.fila));
+}
+
+// ── o detalhe do item ───────────────────────────────────────────────────────────────────────────────────────────
+let fotoAtual = 0; let fotoRenovada = false; let giro = 0;
+
+async function abrirItem(filaId, silencioso) {
+  if (!silencioso) anunciar(T['P68-62']);
+  let r;
+  try { r = await api(`?item=${filaId}`); } catch (e) { if (e instanceof Sessao401) return null; anunciar(''); alertar(T['P68-06'], () => abrirItem(filaId)); return null; }
+  if (!silencioso) anunciar('');
+  if (r.status !== 200 || !r.corpo) { alertar(T['P68-06'], () => abrirItem(filaId)); return null; }
+  alertar('');
+  ITEM = r.corpo; edicao = null; fotoAtual = 0; fotoRenovada = false; giro = 0;
+  renderDetalhe();
+  return ITEM;
+}
+
+function voltarAFila() {
+  ITEM = null; edicao = null;
+  $('detalhe').hidden = true; $('detalhe').innerHTML = ''; $('fila-lista').hidden = false;
+}
+
+function nomeLido(it) {
+  const ids = it.identificadores || [];
+  const f = ids.find((i) => i.vaga === 'frente' && i.nome) || ids.find((i) => i.nome);
+  return f ? f.nome : null;
+}
+
+/** A linha diverge SÓ se o servidor marcou `numero_diverge:<campo>` ou, no item editado, se lido ≠ salvo (exato). */
+function diverge(it, campo, lido, salvo) {
+  if (lido == null) return false; // lido vazio não é realce (AC-7)
+  if ((it.motivos || []).includes(`numero_diverge:${campo}`)) return true;
+  return (it.motivos || []).includes('editado_pela_aluna') && lido !== salvo;
+}
+
+function tabelaLidoSalvo(it) {
+  const lidos = it.lidos || {}; const salvos = it.salvos || {};
+  const temColide = it.colide && (it.motivos || []).includes('colide');
+  const nl = nomeLido(it);
+  const linhaNome = (() => {
+    const dif = nl != null && (it.motivos || []).includes('editado_pela_aluna') && nl !== it.nome_salvo;
+    return `<tr${dif ? ' class="difere"' : ''}><th scope="row">Nome</th>` +
+      `<td>${nl == null ? `<span class="nao-lido">${escapeHtml(T['P68-14'])}</span>` : escapeHtml(nl)}</td>` +
+      `<td>${escapeHtml(it.nome_salvo)}</td><td>${dif ? '<span class="difere-txt">difere</span>' : ''}</td>` +
+      (temColide ? `<td>${escapeHtml(it.colide.nome || '')}</td>` : '') + '</tr>';
+  })();
+  const linhas = CAMPOS.map((c) => {
+    const l = lidos[c]; const s = salvos[c];
+    const dif = diverge(it, c, l, s);
+    const delta = dif && typeof s === 'number' ? Math.round((s - l) * 10) / 10 : null;
+    const sinal = delta == null ? '' : delta > 0 ? '+' : delta < 0 ? '−' : '';
+    const porExtenso = delta == null ? '' : `difere: ${delta > 0 ? 'mais' : delta < 0 ? 'menos' : ''} ${fmtNum(Math.abs(delta), 1)} ${c === 'kcal' ? 'quilocalorias' : 'gramas'}`;
+    return `<tr${dif ? ' class="difere"' : ''} data-campo="${c}"><th scope="row">${CAMPO_NOME[c]}</th>` +
+      `<td>${l == null ? `<span class="nao-lido">${escapeHtml(T['P68-14'])}</span>` : escapeHtml(fmtCampo(c, l))}</td>` +
+      `<td>${escapeHtml(fmtCampo(c, s) || '')}</td>` +
+      `<td>${dif ? `<span class="difere-txt" aria-hidden="true">difere: ${sinal}${fmtNum(Math.abs(delta), 1)} ${unidadeDe(c)}</span><span class="so-leitor">${escapeHtml(porExtenso)}</span>` : ''}</td>` +
+      (temColide ? `<td>${escapeHtml(fmtCampo(c, it.colide.por100 ? it.colide.por100[c] : null) || '')}</td>` : '') + '</tr>';
+  });
+  return `<table id="tabela-lido-salvo"><caption>${escapeHtml(T['P68-13'])}</caption><thead><tr><th scope="col"><span class="so-leitor">Campo</span></th>` +
+    '<th scope="col">Lido na foto</th><th scope="col">Salvo pela aluna</th><th scope="col"><span class="so-leitor">Diferença</span></th>' +
+    (temColide ? `<th scope="col">Já na base${it.colide.fonte ? ` (${escapeHtml(it.colide.fonte)})` : ''}</th>` : '') +
+    `</tr></thead><tbody>${linhaNome}${linhas.join('')}</tbody></table>`;
+}
+
+function tabelaIdentificadores(it) {
+  const ids = it.identificadores || [];
+  if (!(it.motivos || []).includes('fotos_de_produtos_diferentes') || !ids.length) return '';
+  const linhas = [['Nome', 'nome'], ['Marca', 'marca'], ['Fabricante', 'fabricante'], ['Código de barras', 'ean']];
+  const apontadas = Array.isArray(it.identificadores_difere) ? it.identificadores_difere : [];
+  return `<table id="tabela-identificadores"><caption>${escapeHtml(T['P68-15'])}</caption><thead><tr><th scope="col"><span class="so-leitor">Dado</span></th>` +
+    ids.map((i) => `<th scope="col">${escapeHtml(VAGA_NOME[i.vaga] || i.vaga || '')}</th>`).join('') + '<th scope="col"><span class="so-leitor">Diferença</span></th></tr></thead><tbody>' +
+    linhas.map(([rot, k]) => {
+      const difere = apontadas.includes(k); // a página não compara: a linha realçada é a que o servidor apontou (§3.4)
+      return `<tr data-campo="${k}"${difere ? ' class="difere"' : ''}><th scope="row">${rot}</th>${ids.map((i) => `<td>${i[k] ? escapeHtml(i[k]) : `<span class="nao-lido">${escapeHtml(T['P68-16'])}</span>`}</td>`).join('')}` +
+        `<td>${difere ? '<span class="difere-txt">difere</span>' : ''}</td></tr>`;
+    }).join('') +
+    '</tbody></table>';
+}
+
+/** P68-12; sem vaga conhecida (o nome do objeto é opaco, nota §20.1), a frase para antes dos dois-pontos. */
+function altDaFoto(i, n, vaga) {
+  const alt = t('P68-12', { i: i + 1, n, 'Frente, Tabela ou Outra': VAGA_NOME[vaga] || '' });
+  return VAGA_NOME[vaga] ? alt : alt.replace(/: $/, '');
+}
+
+function colunaFotos(it) {
+  if (it.fotos_apagadas) return `<p class="apoio" id="foto-msg">${escapeHtml(T['P68-21'])}</p>`;
+  if (!(it.fotos || []).length) return ''; // item de correção: chega sem foto (nota §14)
+  const n = it.fotos.length; const f = it.fotos[fotoAtual] || it.fotos[0];
+  const miniaturas = it.fotos.map((x, i) => `<button class="b" type="button" data-foto="${i}" aria-pressed="${i === fotoAtual ? 'true' : 'false'}">${escapeHtml(VAGA_NOME[x.vaga] || `Foto ${i + 1}`)}</button>`).join('');
+  return `<div id="foto-area">${f.url ? `<img id="foto-grande" class="foto-grande" alt="${escapeHtml(altDaFoto(fotoAtual, n, f.vaga))}" src="${escapeHtml(f.url)}" style="transform:rotate(${giro}deg)"/>` : ''}` +
+    `<p class="erro" id="foto-msg" ${f.url ? 'hidden' : ''}>${escapeHtml(T['P68-20'])} <button class="b" type="button" id="foto-recarregar">Carregar a foto</button></p></div>` +
+    `<div class="miniaturas">${miniaturas}</div>` +
+    '<div class="miniaturas"><button class="b" type="button" id="foto-ampliar">Ampliar</button><button class="b" type="button" id="foto-girar">Girar</button></div>' +
+    tabelaIdentificadores(it);
+}
+
+function renderDetalhe(aviso) {
+  const it = ITEM; if (!it) return;
+  $('fila-lista').hidden = true;
+  const el = $('detalhe'); el.hidden = false;
+  const emRevisao = it.situacao === 'em_revisao';
+  // nota §23 (spec §4): sem a prova do consentimento, só Deixar só e Recusar; campo ausente = sem a prova
+  const paraTodas = it.pode_ir_para_todas === true;
+  const frases = ordenarMotivos(it.motivos || []).map((m) => `<li>${escapeHtml(fraseDe(m))}</li>`).join('');
+  const decisoes = (it.decisoes || []).length
+    ? `<ol>${it.decisoes.map((d) => `<li>${timeEl(d.quando, fmtDataHora(d.quando))} · ${escapeHtml(d.quem)} · ${escapeHtml(ACAO_NOME[d.acao] || d.acao)}</li>`).join('')}</ol>`
+    : `<p class="apoio">${escapeHtml(T['P68-60'])}</p>`;
+  el.innerHTML =
+    '<button class="b" type="button" id="voltar">‹ Voltar à fila</button>' +
+    `<h2 id="detalhe-nome" tabindex="-1">${escapeHtml(it.nome_salvo)}</h2><div>${selosHtml(it)}</div>` +
+    `<p class="apoio">Enviado em ${timeEl(it.criada_em, `${fmtData(it.criada_em)} às ${fmtHora(it.criada_em)}`)} · ${escapeHtml(baseTxt(it.base))}</p>` +
+    (aviso ? `<p class="erro" role="alert" id="detalhe-aviso">${escapeHtml(aviso)}</p>` : '') +
+    '<div class="detalhe-grade">' +
+    `<section aria-label="Fotos">${colunaFotos(it)}</section>` +
+    '<section aria-label="O que está em revisão">' +
+    (frases ? `<ul id="frases">${frases}</ul>` : '') +
+    (it.preparado ? `<p class="apoio">${escapeHtml(T['P68-68'])}</p>` : '') +
+    `<div id="area-numeros">${tabelaLidoSalvo(it)}</div>` +
+    (it.conta_c4 != null ? `<p class="apoio" id="conta-c4">${escapeHtml(t('P68-17', { x: fmtNum(it.conta_c4) }))}</p>` : '') +
+    (emRevisao && !paraTodas ? `<p class="apoio" id="sem-prova">${escapeHtml(T['P68-76'])}</p>` : '') +
+    (emRevisao ? `<fieldset class="decisoes" id="grupo-decisao" role="group" aria-label="${escapeHtml(T['P68-18'])}">` +
+      (paraTodas ? '<button class="b pink" type="button" data-acao="aprovar">Aprovar para todas</button>' +
+      '<button class="b" type="button" data-acao="editar_aprovar">Editar e aprovar</button>' : '') +
+      '<button class="b" type="button" data-acao="deixar_so">Deixar só para a aluna</button>' +
+      '<button class="b velvet" type="button" data-acao="recusar">Recusar</button></fieldset>' : '') +
+    `<h3>${escapeHtml(T['P68-59'])}</h3>${decisoes}` +
+    '</section></div>';
+  $('voltar').onclick = voltarAFila;
+  for (const b of el.querySelectorAll('[data-acao]')) b.onclick = () => (b.dataset.acao === 'editar_aprovar' ? abrirEdicao(null) : confirmarAcao(b.dataset.acao, b));
+  ligarFotos();
+  $('detalhe-nome').focus();
+}
+
+function ligarFotos() {
+  const img = $('foto-grande');
+  if (img) img.onerror = fotoFalhou;
+  if (ITEM && ITEM.fotos && ITEM.fotos[fotoAtual] && !ITEM.fotos[fotoAtual].url) fotoFalhou();
+  for (const b of document.querySelectorAll('[data-foto]')) b.onclick = () => { fotoAtual = Number(b.dataset.foto); fotoRenovada = false; trocarFoto(); };
+  if ($('foto-recarregar')) $('foto-recarregar').onclick = () => { fotoRenovada = false; renovarFotos(); };
+  if ($('foto-girar')) $('foto-girar').onclick = () => { giro = (giro + 90) % 360; const i = $('foto-grande'); if (i) i.style.transform = `rotate(${giro}deg)`; };
+  if ($('foto-ampliar')) $('foto-ampliar').onclick = ampliarFoto;
+}
+function trocarFoto() {
+  const sec = $('foto-area') && $('foto-area').parentElement;
+  if (sec) { sec.innerHTML = colunaFotos(ITEM); ligarFotos(); }
+}
+/** Link vencido: pede link novo UMA vez, sem avisar; falhando de novo, P68-20 com «Carregar a foto» (AC-8). */
+async function fotoFalhou() {
+  if (!fotoRenovada) { fotoRenovada = true; await renovarFotos(); return; }
+  const img = $('foto-grande'); if (img) img.remove();
+  if ($('foto-msg')) $('foto-msg').hidden = false;
+}
+async function renovarFotos() {
+  if (!ITEM) return;
+  let r;
+  try { r = await api(`?item=${ITEM.fila_id}`); } catch (e) { if (!(e instanceof Sessao401)) fotoFalhou(); return; }
+  if (r.status === 200 && r.corpo && ITEM && r.corpo.fila_id === ITEM.fila_id) {
+    ITEM.fotos = r.corpo.fotos || []; ITEM.fotos_apagadas = !!r.corpo.fotos_apagadas;
+    trocarFoto();
+  } else fotoFalhou();
+}
+function ampliarFoto() {
+  const f = ITEM && ITEM.fotos[fotoAtual]; if (!f || !f.url) return;
+  const d = $('dlg-foto'); let g = giro;
+  d.innerHTML = `<div class="foto-ampla"><img id="foto-ampla-img" alt="${escapeHtml(altDaFoto(fotoAtual, ITEM.fotos.length, f.vaga))}" src="${escapeHtml(f.url)}" style="transform:rotate(${g}deg)"/></div>` +
+    '<div class="dlg-botoes"><button class="b" type="button" id="ampla-girar">Girar</button><button class="b" type="button" id="ampla-fechar">Fechar</button></div>';
+  $('ampla-girar').onclick = () => { g = (g + 90) % 360; $('foto-ampla-img').style.transform = `rotate(${g}deg)`; };
+  $('ampla-fechar').onclick = () => fecharDialogo(d);
+  abrirDialogo(d); $('ampla-fechar').focus();
+}
+
+// ── Editar e aprovar: o formulário (spec §4.2) ──────────────────────────────────────────────────────────────────
+function valoresDaAluna() { const s = ITEM.salvos || {}; return { nome: ITEM.nome_salvo, kcal: s.kcal, ptn: s.ptn, cho: s.cho, lip: s.lip, fib: s.fib }; }
+function paraTexto(n) { return n == null ? '' : String(n).replace('.', ','); }
+function lerNumeroDigitado(s) { const n = Number(String(s).trim().replace(',', '.')); return String(s).trim() === '' || !Number.isFinite(n) ? null : n; }
+
+function abrirEdicao(valores) {
+  const v = valores || valoresDaAluna();
+  edicao = { fila_id: ITEM.fila_id, valores: Object.assign({}, v), inicial: Object.assign({}, valoresDaAluna()) };
+  const lidos = ITEM.lidos || {}; const salvos = ITEM.salvos || {};
+  const campo = (id, rot, val, desc) =>
+    `<div class="campo"><label for="ed-${id}">${rot}</label><input id="ed-${id}" ${id === 'nome' ? 'maxlength="60"' : 'inputmode="decimal"'} value="${escapeHtml(val)}"${desc ? ` aria-describedby="ed-${id}-desc ed-${id}-erro"` : ` aria-describedby="ed-${id}-erro"`}/>` +
+    (desc ? `<span class="rotulo" id="ed-${id}-desc">${escapeHtml(desc)}</span>` : '') + `<span class="erro" id="ed-${id}-erro"></span></div>`;
+  $('area-numeros').innerHTML =
+    '<form id="form-editar" novalidate>' +
+    `<div class="decisoes"><button class="b" type="button" id="usar-lidos">${escapeHtml(T['P68-33'])}</button><button class="b" type="button" id="usar-aluna">${escapeHtml(T['P68-34'])}</button></div>` +
+    campo('nome', 'Nome', v.nome || '', null) +
+    `<p class="apoio">${escapeHtml(baseTxt(ITEM.base))}</p>` +
+    CAMPOS.map((c) => campo(c, `${CAMPO_NOME[c]} (${unidadeDe(c)})`, paraTexto(v[c]),
+      `lido ${lidos[c] == null ? T['P68-14'] : fmtNum(lidos[c])} · aluna ${salvos[c] == null ? '' : fmtNum(salvos[c])}`)).join('') +
+    '<p class="apoio" id="ed-conta"></p>' +
+    '<p class="erro" id="ed-erro-geral" role="alert"></p>' +
+    '<div class="decisoes"><button class="b pink" type="button" id="ed-aprovar">Salvar e aprovar para todas</button><button class="b" type="button" id="ed-cancelar">Cancelar edição</button></div>' +
+    '</form>';
+  const preencher = (src) => { $('ed-nome').value = src.nome == null ? $('ed-nome').value : src.nome; for (const c of CAMPOS) $(`ed-${c}`).value = paraTexto(src[c]); atualizarConta(); };
+  $('usar-lidos').onclick = () => preencher(Object.assign({ nome: nomeLido(ITEM) }, ITEM.lidos || {}));
+  $('usar-aluna').onclick = () => preencher(valoresDaAluna());
+  for (const c of CAMPOS) $(`ed-${c}`).oninput = atualizarConta;
+  $('ed-aprovar').onclick = () => { lerEdicaoDoFormulario(); confirmarAcao('editar_aprovar', $('ed-aprovar')); };
+  $('ed-cancelar').onclick = cancelarEdicao;
+  // com o formulário aberto, as quatro decisões do item somem (eram dois «Aprovar» rosa, um sobre o outro); qualquer
+  // caminho que redesenha o detalhe (cancelar, 409, rede) traz o grupo de volta, porque renderDetalhe o recria visível
+  if ($('grupo-decisao')) $('grupo-decisao').hidden = true;
+  atualizarConta();
+  $('ed-nome').focus();
+}
+function lerEdicaoDoFormulario() {
+  if (!edicao || !$('ed-nome')) return;
+  edicao.valores.nome = $('ed-nome').value;
+  for (const c of CAMPOS) edicao.valores[c] = lerNumeroDigitado($(`ed-${c}`).value);
+}
+/** A ÚNICA conta da página: informativa, não decide nada (o servidor confere as travas). */
+function atualizarConta() {
+  const p = lerNumeroDigitado($('ed-ptn').value) || 0, c = lerNumeroDigitado($('ed-cho').value) || 0, g = lerNumeroDigitado($('ed-lip').value) || 0;
+  $('ed-conta').textContent = t('P68-17', { x: fmtNum(Math.round((4 * p + 4 * c + 9 * g) * 10) / 10) });
+}
+function mudouEdicao() {
+  lerEdicaoDoFormulario();
+  return edicao && ['nome', ...CAMPOS].some((k) => edicao.valores[k] !== edicao.inicial[k]);
+}
+/** Fechar a edição devolve o foco ao botão que a abriu (o grupo de decisões volta a aparecer). */
+function sairDaEdicao() {
+  edicao = null; renderDetalhe();
+  const b = document.querySelector('[data-acao="editar_aprovar"]'); if (b) b.focus();
+}
+function cancelarEdicao() {
+  if (!mudouEdicao()) { sairDaEdicao(); return; }
+  const d = $('dlg-acao');
+  d.innerHTML = `<h2 id="dlg-acao-titulo">${escapeHtml(T['P68-36'])}</h2><div class="dlg-botoes"><button class="b" type="button" id="dlg-cancelar">Cancelar</button><button class="b" type="button" id="dlg-verbo">Descartar</button></div>`;
+  $('dlg-cancelar').onclick = () => fecharDialogo(d);
+  $('dlg-verbo').onclick = () => { fecharDialogo(d); sairDaEdicao(); };
+  abrirDialogo(d); $('dlg-cancelar').focus();
+}
+
+// ── as quatro decisões: um <dialog> por ação, nunca confirm() (spec §4.1) ───────────────────────────────────────
+function resumoNumeros(v) { return CAMPOS.map((c) => `${CAMPO_NOME[c]}: ${fmtCampo(c, v[c]) || ''}`).join(' · '); }
+
+/**
+ * O nome com que o item editado aparece para todas (AC-12): a MESMA regra de `_shared/nome-na-base-de-todas.ts`, que o
+ * servidor aplica ao gravar; aqui só para o {nome} do P68-25 antes do envio. A paridade é conferida no teste da página.
+ */
+function nomeNaBaseDeTodas(nome, preparado) {
+  const limpo = String(nome).trim();
+  if (!preparado) return limpo;
+  return `${limpo.replace(/\s*\(pronto\)\s*$/i, '').trimEnd()} (pronto)`;
+}
+
+function confirmarAcao(acao, origem) {
+  const it = ITEM; const d = $('dlg-acao');
+  const nomeDestino = it.nome_destino || it.nome_salvo;
+  let titulo, textoEfeito, resumo = '', focoCancelar = false, motivoObrig = false;
+  if (acao === 'aprovar') {
+    titulo = T['P68-22']; textoEfeito = t('P68-23', { nome: nomeDestino });
+    resumo = `<p>${escapeHtml(it.nome_salvo)} · ${escapeHtml(baseTxt(it.base))}</p><p>${escapeHtml(resumoNumeros(it.salvos || {}))}</p>`;
+  } else if (acao === 'editar_aprovar') {
+    titulo = T['P68-24']; textoEfeito = t('P68-25', { nome: edicao.valores.nome ? nomeNaBaseDeTodas(edicao.valores.nome, it.preparado) : nomeDestino });
+    const ini = edicao.inicial; const v = edicao.valores;
+    const mudou = ['nome', ...CAMPOS].filter((k) => v[k] !== ini[k]);
+    resumo = mudou.length ? `<table><tbody>${mudou.map((k) => `<tr><th scope="row">${k === 'nome' ? 'Nome' : CAMPO_NOME[k]}</th><td>${escapeHtml(k === 'nome' ? ini[k] : fmtCampo(k, ini[k]))} → ${escapeHtml(k === 'nome' ? v[k] : fmtCampo(k, v[k]))}</td></tr>`).join('')}</tbody></table>` : '';
+  } else if (acao === 'deixar_so') {
+    titulo = T['P68-26']; textoEfeito = t('P68-27', { nome: it.nome_salvo }); focoCancelar = true;
+    resumo = `<p>${escapeHtml(it.nome_salvo)}</p>`;
+  } else {
+    titulo = T['P68-28']; textoEfeito = t('P68-29', { nome: it.nome_salvo }); focoCancelar = true; motivoObrig = true;
+    resumo = `<p>${escapeHtml(it.nome_salvo)}</p><p class="citacao" id="dlg-f6851">${escapeHtml(T['F68-51'])}</p>`;
+  }
+  const rotMotivo = motivoObrig ? T['P68-31-motivo'] : T['P68-31-obs'];
+  d.innerHTML = `<h2 id="dlg-acao-titulo">${escapeHtml(titulo)}</h2><p>${escapeHtml(textoEfeito)}</p>${resumo}` +
+    `<div class="campo"><label for="dlg-motivo">${escapeHtml(rotMotivo)}</label><textarea id="dlg-motivo" maxlength="300" rows="3" aria-describedby="dlg-motivo-erro"></textarea><span class="erro" id="dlg-motivo-erro"></span></div>` +
+    `<div class="dlg-botoes"><button class="b" type="button" id="dlg-cancelar">Cancelar</button><button class="b ${acao === 'recusar' ? 'velvet' : 'pink'}" type="button" id="dlg-verbo">${escapeHtml(ACAO_NOME[acao] === 'Editar e aprovar' ? 'Aprovar' : ACAO_NOME[acao])}</button></div>`;
+  const fechar = () => { fecharDialogo(d); if (origem && document.body.contains(origem)) origem.focus(); };
+  $('dlg-cancelar').onclick = fechar;
+  d.oncancel = (e) => { e.preventDefault(); fechar(); };
+  $('dlg-verbo').onclick = () => {
+    const motivo = $('dlg-motivo').value.trim();
+    if (motivoObrig && !motivo) {
+      $('dlg-motivo').setAttribute('aria-invalid', 'true'); $('dlg-motivo-erro').textContent = T['P68-32']; $('dlg-motivo').focus();
+      return; // o botão fica habilitado: botão morto não diz o que falta
+    }
+    fecharDialogo(d);
+    enviarDecisao(acao, motivo || null);
+  };
+  abrirDialogo(d);
+  (focoCancelar ? $('dlg-cancelar') : $('dlg-verbo')).focus();
+}
+
+async function enviarDecisao(acao, motivo) {
+  const it = ITEM;
+  const corpo = { fila_id: it.fila_id, acao, motivo };
+  if (acao === 'editar_aprovar') {
+    corpo.nome = edicao.valores.nome;
+    corpo.numeros = {}; for (const c of CAMPOS) corpo.numeros[c] = edicao.valores[c];
+  }
+  let r;
+  try {
+    r = await api('', { corpo, repetir: false });
+  } catch (e) {
+    if (e instanceof Sessao401) return;
+    return conferirDepoisDeSemResposta(acao, it);
+  }
+  if (r.status >= 500) return conferirDepoisDeSemResposta(acao, it);
+  if (r.status === 200) return gravou(acao, it, r.corpo && r.corpo.nome_destino);
+  if (r.status === 409 && r.corpo && r.corpo.erro === 'sem_consentimento') {
+    // spec §7: nada foi gravado; relê o item (o grupo volta só com Deixar só e Recusar) e os números digitados se perdem
+    const novo = await abrirItem(it.fila_id, true);
+    return novo ? renderDetalhe(T['P68-77']) : alertar(T['P68-77']);
+  }
+  if (r.status === 409 && r.corpo) {
+    tirarDaFila(it.fila_id);
+    ITEM = Object.assign({}, it, { situacao: 'decidido' });
+    if (r.corpo.erro === 'descartado') {
+      return renderDetalhe(t('P68-69', { 'data e hora': r.corpo.quando ? fmtDataHora(r.corpo.quando) : '' }));
+    }
+    return renderDetalhe(t('P68-64', { nome: r.corpo.quem || '', hora: r.corpo.quando ? fmtHora(r.corpo.quando) : '', 'ação': ACAO_NOME[r.corpo.acao] || r.corpo.acao || '' }));
+  }
+  if (r.status === 422 && r.corpo) return mostrarTrava(r.corpo, acao);
+  alertar(T['P68-06']);
+}
+
+/** A frase de cada regra do 422 (spec §4.2); `kcal_max`, `macro_max`, `soma` e regra desconhecida: P68-35. */
+const FRASE_DA_REGRA = {
+  nome_vazio: T['P68-72'], nome_longo: T['P68-73'], numero_invalido: T['P68-74'],
+  motivo_vazio: T['P68-32'], motivo_longo: T['P68-75'],
+};
+/** 422 (nota §15.6): a frase junto do 1º campo da lista e o foco nele; sem número de limite. */
+function mostrarTrava(c, acao) {
+  const campos = Array.isArray(c.campos) ? c.campos : [];
+  const primeiro = campos[0];
+  const frase = FRASE_DA_REGRA[c.regra] || T['P68-35'];
+  if (primeiro === 'motivo') {
+    return confirmarAcaoComErro(acao, frase);
+  }
+  if (edicao && primeiro && $(`ed-${primeiro}`)) {
+    for (const k of campos) if ($(`ed-${k}`)) $(`ed-${k}`).setAttribute('aria-invalid', 'true');
+    $(`ed-${primeiro}-erro`).textContent = frase;
+    $(`ed-${primeiro}`).focus();
+    return;
+  }
+  if (edicao && $('ed-erro-geral')) { $('ed-erro-geral').textContent = T['P68-35']; return; }
+  alertar(T['P68-35']);
+}
+function confirmarAcaoComErro(acao, frase) {
+  confirmarAcao(acao, null);
+  $('dlg-motivo').setAttribute('aria-invalid', 'true'); $('dlg-motivo-erro').textContent = frase; $('dlg-motivo').focus();
+}
+
+/** Rede caiu DEPOIS de enviar: nunca «não foi gravado» antes de reler; relê o item e mostra o estado real. */
+async function conferirDepoisDeSemResposta(acao, it) {
+  anunciar(T['P68-63']);
+  let r;
+  for (let tent = 0; tent < 3; tent++) {
+    try { r = await api(`?item=${it.fila_id}`); break; } catch (e) { if (e instanceof Sessao401) return; await sleep(config.esperaMs); }
+  }
+  if (!r || r.status !== 200 || !r.corpo) { alertar(T['P68-06'], () => conferirDepoisDeSemResposta(acao, it)); return; }
+  const real = r.corpo;
+  if (real.situacao === 'em_revisao') { ITEM = real; renderDetalhe(); return; } // não gravou: o item segue para decidir
+  const ultima = (real.decisoes || [])[real.decisoes.length - 1];
+  tirarDaFila(it.fila_id);
+  if (ultima && ultima.quem === NOME && ultima.acao === acao) return gravou(acao, it, real.nome_destino);
+  ITEM = real;
+  if (!ultima) return renderDetalhe(t('P68-69', { 'data e hora': '' }));
+  renderDetalhe(t('P68-64', { nome: ultima.quem, hora: fmtHora(ultima.quando), 'ação': ACAO_NOME[ultima.acao] || ultima.acao }));
+}
+
+function tirarDaFila(filaId) { FILA = FILA.filter((x) => x.fila_id !== filaId); }
+
+function gravou(acao, it, nomeDestino) {
+  const i = FILA.findIndex((x) => x.fila_id === it.fila_id);
+  tirarDaFila(it.fila_id);
+  voltarAFila();
+  renderFila(null);
+  anunciar(t('P68-66', { 'ação': ACAO_NOME[acao], 'nome do alimento': nomeDestino || it.nome_salvo }));
+  const botoes = $('fila-lista').querySelectorAll('button[data-fila]');
+  const prox = botoes[Math.max(0, Math.min(i, botoes.length - 1))];
+  (prox || $('fila-cabecalho')).focus();
+}
+
+// ── Na base e a retirada (spec §5) ──────────────────────────────────────────────────────────────────────────────
+async function carregarBase(doZero) {
+  if (doZero) { basePagina = 1; baseItens = []; }
+  anunciar(T['P68-62']);
+  const busca = $('base-busca').value.trim();
+  let r;
+  try { r = await api(`?na_base&pagina=${basePagina}${busca ? `&busca=${encodeURIComponent(busca)}` : ''}`); } catch (e) { if (e instanceof Sessao401) return; anunciar(''); alertar(T['P68-06'], () => carregarBase(doZero)); return; }
+  anunciar('');
+  if (r.status !== 200 || !r.corpo) { alertar(T['P68-06'], () => carregarBase(doZero)); return; }
+  baseItens = baseItens.concat(r.corpo.itens || []);
+  $('base-mais').hidden = !r.corpo.mais;
+  renderBase();
+}
+function linhaBase(g) {
+  const como = g.como_entrou === 'aprovado' ? t('P68-39', { nome: g.aprovado_por || '', data: g.aprovado_em ? fmtData(g.aprovado_em) : '' }) : T['P68-38'];
+  return `<article class="item-linha${g.retirado_em ? ' retirado' : ''}" data-geral="${Number(g.geral_id)}"><h3>${escapeHtml(g.nome)}</h3>` +
+    `<p class="apoio">${escapeHtml(baseTxt(g.base))} · ${escapeHtml(resumoNumeros(g))}</p><p class="apoio">${escapeHtml(como)}` +
+    (typeof g.usaram === 'number' ? ` · ${escapeHtml(usaramTxt(g.usaram))}` : '') + '</p>' +
+    (g.retirado_em ? `<p class="apoio">${escapeHtml(t('retirado-por', { nome: g.retirado_por || '', data: fmtDataHora(g.retirado_em) }))}</p>`
+      : `<button class="b" type="button" data-retirar="${Number(g.geral_id)}">Retirar</button>`) + '</article>';
+}
+function renderBase() {
+  $('base-lista').innerHTML = baseItens.map(linhaBase).join('');
+  for (const b of $('base-lista').querySelectorAll('[data-retirar]')) b.onclick = () => confirmarRetirada(Number(b.dataset.retirar), b);
+}
+
+async function confirmarRetirada(geralId, origem) {
+  const g = baseItens.find((x) => x.geral_id === geralId); if (!g) return;
+  const d = $('dlg-acao');
+  d.innerHTML = `<h2 id="dlg-acao-titulo">${escapeHtml(T['P68-54'])}</h2><p>${escapeHtml(t('P68-54-texto', { nome: g.nome }))}</p>` +
+    `<p id="dlg-usaram">${escapeHtml(T['P68-62'])}</p><p>${escapeHtml(T['P68-56'])}</p>` +
+    `<div class="campo"><label for="dlg-motivo">${escapeHtml(T['P68-31-motivo'])}</label><textarea id="dlg-motivo" maxlength="300" rows="3" aria-describedby="dlg-motivo-erro"></textarea><span class="erro" id="dlg-motivo-erro"></span></div>` +
+    '<div class="dlg-botoes"><button class="b" type="button" id="dlg-cancelar">Cancelar</button><button class="b velvet" type="button" id="dlg-verbo">Retirar</button></div>';
+  const fechar = () => { fecharDialogo(d); if (origem && document.body.contains(origem)) origem.focus(); };
+  $('dlg-cancelar').onclick = fechar;
+  $('dlg-verbo').onclick = async () => {
+    const motivo = $('dlg-motivo').value.trim();
+    if (!motivo) { $('dlg-motivo').setAttribute('aria-invalid', 'true'); $('dlg-motivo-erro').textContent = T['P68-32']; $('dlg-motivo').focus(); return; }
+    fecharDialogo(d);
+    await retirar(g, motivo);
+  };
+  abrirDialogo(d); $('dlg-cancelar').focus();
+  // a contagem é RELIDA do servidor ao abrir (não a da lista); falhou → P68-57 e Retirar continua disponível
+  let frase = T['P68-57'];
+  try {
+    const r = await api(`?usaram=${geralId}`);
+    if (r.status === 200 && r.corpo && typeof r.corpo.n === 'number') frase = `${usaramTxt(r.corpo.n)}. ${T['P68-55']}`;
+  } catch (e) { if (e instanceof Sessao401) return; }
+  if ($('dlg-usaram')) $('dlg-usaram').textContent = frase;
+}
+
+async function retirar(g, motivo) {
+  let r;
+  try { r = await api('', { corpo: { acao: 'retirar', geral_id: g.geral_id, motivo }, repetir: false }); } catch (e) { if (e instanceof Sessao401) return; alertar(T['P68-06']); return; }
+  if (r.status === 200) {
+    g.retirado_em = (r.corpo && r.corpo.quando) || new Date().toISOString(); g.retirado_por = NOME;
+    renderBase(); anunciar(t('retirado-por', { nome: NOME, data: fmtDataHora(g.retirado_em) }));
+    return;
+  }
+  if (r.status === 409 && r.corpo && r.corpo.erro === 'ja_retirado') {
+    g.retirado_em = r.corpo.quando || g.retirado_em; g.retirado_por = r.corpo.quem || g.retirado_por;
+    renderBase(); alertar(t('P68-65', { nome: r.corpo.quem || '', hora: r.corpo.quando ? fmtHora(r.corpo.quando) : '' }));
+    return;
+  }
+  alertar(T['P68-06']);
+}
+
+// ── Histórico (spec §6; nota §15.4) ─────────────────────────────────────────────────────────────────────────────
+async function carregarHistorico(doZero) {
+  if (doZero) { histPagina = 1; histLinhas = []; $('hist-detalhe').innerHTML = ''; }
+  anunciar(T['P68-62']);
+  let r;
+  try { r = await api(`?historico&pagina=${histPagina}${histPessoa ? `&pessoa=${encodeURIComponent(histPessoa)}` : ''}`); } catch (e) { if (e instanceof Sessao401) return; anunciar(''); alertar(T['P68-06'], () => carregarHistorico(doZero)); return; }
+  anunciar('');
+  if (r.status !== 200 || !r.corpo) { alertar(T['P68-06'], () => carregarHistorico(doZero)); return; }
+  histLinhas = histLinhas.concat(r.corpo.linhas || []);
+  for (const l of histLinhas) if (!l.regua && l.quem) pessoasVistas.add(l.quem);
+  if (NOME) pessoasVistas.add(NOME);
+  $('hist-mais').hidden = !r.corpo.mais;
+  renderHistorico();
+}
+function quemDe(l) { return l.regua ? T['P68-70'] : l.quem; }
+function renderHistorico() {
+  const filtro = ['Todas', ...[...pessoasVistas].sort()];
+  $('hist-filtro').innerHTML = filtro.map((p) => `<button class="b" type="button" data-pessoa="${escapeHtml(p)}" aria-pressed="${(p === 'Todas' ? histPessoa === null : histPessoa === p) ? 'true' : 'false'}">${escapeHtml(p)}</button>`).join('');
+  for (const b of $('hist-filtro').querySelectorAll('[data-pessoa]')) b.onclick = () => { histPessoa = b.dataset.pessoa === 'Todas' ? null : b.dataset.pessoa; carregarHistorico(true); };
+  $('hist-tabela').innerHTML = `<table id="tabela-hist"><caption>${escapeHtml(T['P68-58'])}</caption><thead><tr><th scope="col">Quando</th><th scope="col">Quem</th><th scope="col">Ação</th><th scope="col">Alimento</th><th scope="col">Motivo ou observação</th></tr></thead><tbody>` +
+    histLinhas.map((l, i) => `<tr data-linha="${i}"><td>${timeEl(l.quando, fmtDataHora(l.quando))}</td><td class="quem">${escapeHtml(quemDe(l))}</td>` +
+      `<td>${escapeHtml(ACAO_NOME[l.acao] || l.acao)}</td><td><button class="b" type="button" data-abrir="${i}">${escapeHtml(l.alimento || '')}</button></td>` +
+      `<td class="motivo-1linha">${l.regua ? '—' : escapeHtml(l.motivo || '')}</td></tr>`).join('') + '</tbody></table>';
+  for (const b of $('hist-tabela').querySelectorAll('[data-abrir]')) b.onclick = () => detalheHistorico(histLinhas[Number(b.dataset.abrir)]);
+}
+function detalheHistorico(l) {
+  if (l.regua) {
+    $('hist-detalhe').innerHTML = `<div class="cartao"><h3>${escapeHtml(l.alimento || '')}</h3><p class="apoio">${escapeHtml(resumoNumeros(l.depois || {}))}</p><p>${escapeHtml(T['P68-71'])}</p></div>`;
+    return;
+  }
+  const a = l.antes || {}; const dp = l.depois || {};
+  const linhas = ['nome', ...CAMPOS].map((k) => {
+    const de = k === 'nome' ? a.nome : fmtCampo(k, a[k]); const para = k === 'nome' ? dp.nome : fmtCampo(k, dp[k]);
+    const mudou = para != null && para !== de;
+    return `<tr${mudou ? ' class="difere"' : ''}><th scope="row">${k === 'nome' ? 'Nome' : CAMPO_NOME[k]}</th><td>${escapeHtml(de || '')}</td><td>${escapeHtml(para || '')}</td></tr>`;
+  }).join('');
+  $('hist-detalhe').innerHTML = `<div class="cartao"><h3>${escapeHtml(l.alimento || '')} · ${escapeHtml(ACAO_NOME[l.acao] || l.acao)}</h3>` +
+    `<table><thead><tr><th scope="col"><span class="so-leitor">Campo</span></th><th scope="col">Antes</th><th scope="col">Depois</th></tr></thead><tbody>${linhas}</tbody></table>` +
+    `<p>${escapeHtml(l.motivo || '')}</p></div>`;
+}
+
+// ── ligação dos eventos ─────────────────────────────────────────────────────────────────────────────────────────
+function iniciar() {
+  $('credencial-rotulo').textContent = T['P68-01'];
+  $('credencial-ajuda').textContent = T['P68-02'];
+  $('base-busca-rotulo').textContent = T['P68-37'];
+  $('entrar').onclick = entrar;
+  $('credencial').onkeydown = (e) => { if (e.key === 'Enter') entrar(); };
+  $('mostrar').onclick = () => {
+    const ver = $('credencial').type === 'password';
+    $('credencial').type = ver ? 'text' : 'password';
+    $('mostrar').setAttribute('aria-pressed', ver ? 'true' : 'false');
+    $('mostrar').textContent = ver ? 'Esconder' : 'Mostrar';
+  };
+  $('sair').onclick = () => sair('');
+  // a fila é relida ANTES de fechar o detalhe: um 401 aqui encontra a edição em curso e a guarda (spec §2.3)
+  $('atualizar').onclick = async () => { if (!$('p-fila').hidden) { await carregarFila(); if (entrou) voltarAFila(); } else if (!$('p-base').hidden) carregarBase(true); else carregarHistorico(true); };
+  $('continuar').onclick = () => { ultimaAtividade = Date.now(); fecharDialogo($('dlg-inativo')); };
+  $('base-buscar').onclick = () => carregarBase(true);
+  $('base-busca').onkeydown = (e) => { if (e.key === 'Enter') carregarBase(true); };
+  $('base-mais').onclick = () => { basePagina += 1; carregarBase(false); };
+  $('hist-mais').onclick = () => { histPagina += 1; carregarHistorico(false); };
+  const tabs = ['fila', 'base', 'hist'];
+  for (const k of tabs) {
+    const el = $(ABAS[k][0]);
+    el.onclick = () => mostrarAba(k);
+    el.onkeydown = (e) => {
+      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+      const i = tabs.indexOf(k); const prox = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+      mostrarAba(prox); $(ABAS[prox][0]).focus();
+    };
+  }
+  for (const ev of ['keydown', 'click', 'touchstart', 'pointerdown']) document.addEventListener(ev, atividade, true);
+  setInterval(tick, 1000);
+  mostrarEntrada('');
+  const cred = sessionStorage.getItem(CHAVE_SESSAO);
+  if (cred) {
+    api('?eu=1').then((r) => { if (r && r.status === 200 && r.corpo) abrirPainel(r.corpo.nome); }).catch(() => undefined);
+  }
+}
+
+// gancho de teste (sem segredo): o relógio da inatividade e a espera entre tentativas
+window.PainelAlimento = { tick, config, nomeNaBaseDeTodas };
+iniciar();
+})();
+</script>
+</body></html>

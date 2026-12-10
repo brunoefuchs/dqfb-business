@@ -98,6 +98,28 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      // ─────────────────────────────────────────────────────────────────────
+      // 3) /paineldqfb/alimentos.html — revisão dos alimentos (app-dqfb, Story 18.76)
+      // ─────────────────────────────────────────────────────────────────────
+      // Arquivo estático em public/, cópia de painel-alimento.local.html do app-dqfb.
+      // A foto do rótulo é <img src> com link assinado do Storage no host do Supabase;
+      // com o img-src do bloco 2 ela não aparece. Este bloco vem DEPOIS do 2 de
+      // propósito: no Next, quando duas regras casam e definem a mesma chave, a última
+      // vence. Só esta rota ganha o host no img-src; o resto do site fica como está.
+      // X-Robots-Tag porque o HTML não tem <meta name="robots"> e não é editado aqui.
+      {
+        source: '/paineldqfb/alimentos.html',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+          {
+            key: 'Content-Security-Policy',
+            value: [
+              ...cspBase.map((d) => (d.startsWith('img-src ') ? `${d} ${SUPABASE}` : d)),
+              "frame-ancestors 'none'",
+            ].join('; '),
+          },
+        ],
+      },
     ];
   },
 };
