@@ -63,6 +63,8 @@ tr.difere{background:var(--cream-200);border-left:3px solid var(--velvet);}
 .decisoes{display:flex;gap:0.5rem;flex-wrap:wrap;margin:1rem 0;border:none;padding:0;}
 .decisoes[hidden]{display:none;}
 .retirado{background:var(--cream-50);}
+.filtros{display:flex;gap:0.5rem;flex-wrap:wrap;margin:0 0 1rem;}
+.campos-num{display:grid;grid-template-columns:repeat(auto-fill,minmax(9rem,1fr));gap:0 0.75rem;}
 .motivo-1linha{max-width:18rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 dialog{border:1px solid var(--ink-3);border-radius:1rem;padding:1.25rem;max-width:40rem;width:calc(100% - 2rem);color:var(--ink);background:var(--paper);}
 dialog::backdrop{background:rgba(26,20,22,0.4);}
@@ -106,7 +108,8 @@ dialog::backdrop{background:rgba(26,20,22,0.4);}
   <section id="painel" hidden>
     <div role="tablist" class="tabs" aria-label="Seções do painel">
       <button class="tab" role="tab" id="tab-fila" aria-controls="p-fila" aria-selected="true" type="button">Fila</button>
-      <button class="tab" role="tab" id="tab-base" aria-controls="p-base" aria-selected="false" tabindex="-1" type="button">Na base</button>
+      <button class="tab" role="tab" id="tab-base" aria-controls="p-base" aria-selected="false" tabindex="-1" type="button">Na base de todas</button>
+      <button class="tab" role="tab" id="tab-rec" aria-controls="p-rec" aria-selected="false" tabindex="-1" type="button">Recusados</button>
       <button class="tab" role="tab" id="tab-hist" aria-controls="p-hist" aria-selected="false" tabindex="-1" type="button">Histórico</button>
     </div>
     <p id="status" role="status" class="apoio"></p>
@@ -122,8 +125,14 @@ dialog::backdrop{background:rgba(26,20,22,0.4);}
         <label for="base-busca" id="base-busca-rotulo"></label>
         <div style="display:flex;gap:0.5rem;flex-wrap:wrap"><input id="base-busca" type="search"/><button class="b" id="base-buscar" type="button">Buscar</button></div>
       </div>
+      <div id="base-origem" class="filtros" role="group" aria-label="Filtrar por quem aprovou"></div>
       <div id="base-lista"></div>
       <button class="b" id="base-mais" type="button" hidden>Mostrar mais</button>
+    </div>
+    <div role="tabpanel" id="p-rec" aria-labelledby="tab-rec" hidden>
+      <div id="rec-filtro" class="filtros" role="group" aria-label="Filtrar pelo motivo"></div>
+      <div id="rec-lista"></div>
+      <button class="b" id="rec-mais" type="button" hidden>Mostrar mais</button>
     </div>
     <div role="tabpanel" id="p-hist" aria-labelledby="tab-hist" hidden>
       <div id="hist-filtro" class="decisoes" role="group" aria-label="Filtrar por pessoa"></div>
@@ -229,6 +238,28 @@ const T = {
   'usaram-n': '{n} alunas usaram',
   'usaram-1': '1 aluna usou',
   'usaram-0': 'Nenhuma aluna usou',
+  // pedido 22 do dono (11/12): a aba Na base de todas, a correção e a aba Recusados
+  'origem-ia': 'IA',
+  'origem-nutri': 'Nutri',
+  'origem-ia-txt': 'Aprovado direto pela IA',
+  'na-base-desde': 'Na base de todas desde {data}',
+  'corrigido-por': 'Corrigido por {nome} em {data}',
+  'corrigir-titulo': 'Corrigir {nome}',
+  'corrigir-efeito': 'O nome e os números novos passam a valer na busca de todas as alunas e também nos dias que elas já lançaram com este alimento. Cada dia é recalculado pela quantidade que a aluna lançou. O antes fica guardado.',
+  'corrigir-vai-n': 'Vai alterar {lancamentos} lançamentos de {alunas} alunas.',
+  'corrigir-vai-1': 'Vai alterar 1 lançamento de 1 aluna.',
+  'corrigir-vai-0': 'Nenhuma aluna lançou este alimento: só a base de todas muda.',
+  'corrigir-sem-conta': 'Não deu para contar agora quantos lançamentos vão mudar. Os dias que já usam este alimento mudam junto.',
+  'corrigir-nada-mudou': 'Nada mudou: troque o nome ou um número para corrigir.',
+  'corrigido-anuncio': '{nome} corrigido. {lancamentos} lançamentos de {alunas} alunas foram atualizados.',
+  'corrigir-aguarda': 'A correção ainda não está ligada no banco. Nada foi gravado.',
+  'rec-recusado': 'Recusado',
+  'rec-nao_entra': 'Só para a aluna (não entra)',
+  'rec-ia_sem_entrada': 'Aprovado pela IA, não foi para todas',
+  'rec-saiu_sem_decisao': 'Saiu da fila sem decisão',
+  'rec-retirado': 'Retirado da base de todas',
+  'rec-vazio': 'Nenhum alimento aqui.',
+  'rec-por': '{acao} por {nome} em {data}',
 };
 
 // Os motivos (spec §3.2, P68-40 a P68-52): selo e frase. As frases NÃO citam número de limite (AC-7).
@@ -255,7 +286,7 @@ const COM_FONTE = ['colide:', 'possivel_repetido:'];
 const motivoSemFonte = (m) => { const p = COM_FONTE.find((x) => m.startsWith(x)); return p ? p.slice(0, -1) : m; };
 const temMotivo = (it, nome) => (it.motivos || []).some((m) => motivoSemFonte(m) === nome);
 const FONTE_NOME = { base: 'tabela de alimentos', off: 'Open Food Facts', alimento_geral: 'base de todas' };
-const ACAO_NOME = { aprovar: 'Aprovar para todas', editar_aprovar: 'Editar e aprovar', deixar_so: 'Deixar só para a aluna', recusar: 'Recusar', retirar: 'Retirar', entrou_sozinho: T['P68-38'] };
+const ACAO_NOME = { aprovar: 'Aprovar para todas', editar_aprovar: 'Editar e aprovar', deixar_so: 'Deixar só para a aluna', recusar: 'Recusar', retirar: 'Retirar', corrigir: 'Corrigir', entrou_sozinho: T['P68-38'] };
 const VAGA_NOME = { frente: 'Frente', tabela: 'Tabela', outra: 'Outra' };
 const CAMPOS = ['kcal', 'ptn', 'cho', 'lip', 'fib'];
 
@@ -267,7 +298,8 @@ let edicao = null;          // { fila_id, valores } — a edição em curso, só
 let edicaoGuardada = null;  // a que sobreviveu a um 401 / à inatividade (spec §2.3)
 let ultimaAtividade = Date.now();
 let entrou = false;
-let baseItens = []; let basePagina = 1;
+let baseItens = []; let basePagina = 1; let baseOrigem = null;
+let recLinhas = []; let recPagina = 1; let recTipo = null;
 let histPagina = 1; let histPessoa = null; let histLinhas = []; const pessoasVistas = new Set();
 
 const $ = (id) => document.getElementById(id);
@@ -332,7 +364,7 @@ function mostrarEntrada(msg) {
 }
 
 function limparPagina() {
-  for (const id of ['fila-lista', 'detalhe', 'base-lista', 'hist-tabela', 'hist-detalhe', 'hist-filtro']) $(id).innerHTML = '';
+  for (const id of ['fila-lista', 'detalhe', 'base-lista', 'base-origem', 'rec-lista', 'rec-filtro', 'hist-tabela', 'hist-detalhe', 'hist-filtro']) $(id).innerHTML = '';
   $('detalhe').hidden = true; $('fila-lista').hidden = false;
   FILA = []; ITEM = null; baseItens = []; histLinhas = []; pessoasVistas.clear(); NOME = '';
   $('eu-nome').textContent = '';
@@ -423,7 +455,7 @@ function fecharDialogo(d) {
 }
 
 // ── abas (role=tablist com setas) ──────────────────────────────────────────────────────────────────────────────
-const ABAS = { fila: ['tab-fila', 'p-fila'], base: ['tab-base', 'p-base'], hist: ['tab-hist', 'p-hist'] };
+const ABAS = { fila: ['tab-fila', 'p-fila'], base: ['tab-base', 'p-base'], rec: ['tab-rec', 'p-rec'], hist: ['tab-hist', 'p-hist'] };
 function mostrarAba(nome) {
   for (const [k, [tab, painel]] of Object.entries(ABAS)) {
     const on = k === nome;
@@ -433,6 +465,7 @@ function mostrarAba(nome) {
   }
   anunciar(''); alertar('');
   if (nome === 'base' && !baseItens.length) carregarBase(true);
+  if (nome === 'rec') carregarRecusados(true);
   if (nome === 'hist') carregarHistorico(true);
 }
 
@@ -895,24 +928,139 @@ async function carregarBase(doZero) {
   anunciar(T['P68-62']);
   const busca = $('base-busca').value.trim();
   let r;
-  try { r = await api(`?na_base&pagina=${basePagina}${busca ? `&busca=${encodeURIComponent(busca)}` : ''}`); } catch (e) { if (e instanceof Sessao401) return; anunciar(''); alertar(T['P68-06'], () => carregarBase(doZero)); return; }
+  try { r = await api(`?na_base&pagina=${basePagina}${busca ? `&busca=${encodeURIComponent(busca)}` : ''}${baseOrigem ? `&origem=${baseOrigem}` : ''}`); } catch (e) { if (e instanceof Sessao401) return; anunciar(''); alertar(T['P68-06'], () => carregarBase(doZero)); return; }
   anunciar('');
   if (r.status !== 200 || !r.corpo) { alertar(T['P68-06'], () => carregarBase(doZero)); return; }
   baseItens = baseItens.concat(r.corpo.itens || []);
   $('base-mais').hidden = !r.corpo.mais;
   renderBase();
 }
+/** O marcador de qual é qual (pedido 22): o servidor manda `origem`; sem ele (servidor antigo), pelo como_entrou. */
+function origemDe(g) { return g.origem === 'ia' || g.origem === 'nutri' ? g.origem : (g.como_entrou === 'aprovado' ? 'nutri' : 'ia'); }
 function linhaBase(g) {
-  const como = g.como_entrou === 'aprovado' ? t('P68-39', { nome: g.aprovado_por || '', data: g.aprovado_em ? fmtData(g.aprovado_em) : '' }) : T['P68-38'];
-  return `<article class="item-linha${g.retirado_em ? ' retirado' : ''}" data-geral="${Number(g.geral_id)}"><h3>${escapeHtml(g.nome)}</h3>` +
+  const origem = origemDe(g);
+  const como = origem === 'nutri' ? t('P68-39', { nome: g.aprovado_por || '', data: g.aprovado_em ? fmtData(g.aprovado_em) : '' }) : `${T['origem-ia-txt']} (${T['P68-38']})`;
+  return `<article class="item-linha${g.retirado_em ? ' retirado' : ''}" data-geral="${Number(g.geral_id)}" data-origem="${origem}">` +
+    `<span class="selo" data-marcador="${origem}">${escapeHtml(T[`origem-${origem}`])}</span><h3>${escapeHtml(g.nome)}</h3>` +
     `<p class="apoio">${escapeHtml(baseTxt(g.base))} · ${escapeHtml(resumoNumeros(g))}</p><p class="apoio">${escapeHtml(como)}` +
+    (g.criado_em ? ` · ${escapeHtml(t('na-base-desde', { data: fmtData(g.criado_em) }))}` : '') +
     (typeof g.usaram === 'number' ? ` · ${escapeHtml(usaramTxt(g.usaram))}` : '') + '</p>' +
+    (g.corrigido_em ? `<p class="apoio" data-corrigido>${escapeHtml(t('corrigido-por', { nome: g.corrigido_por || '', data: fmtDataHora(g.corrigido_em) }))}</p>` : '') +
     (g.retirado_em ? `<p class="apoio">${escapeHtml(t('retirado-por', { nome: g.retirado_por || '', data: fmtDataHora(g.retirado_em) }))}</p>`
-      : `<button class="b" type="button" data-retirar="${Number(g.geral_id)}">Retirar</button>`) + '</article>';
+      : `<div class="decisoes"><button class="b" type="button" data-corrigir="${Number(g.geral_id)}">Corrigir</button><button class="b" type="button" data-retirar="${Number(g.geral_id)}">Retirar</button></div>`) + '</article>';
 }
 function renderBase() {
+  const filtros = [[null, 'Todos'], ['nutri', T['origem-nutri']], ['ia', T['origem-ia']]];
+  $('base-origem').innerHTML = filtros.map(([k, rot]) => `<button class="b" type="button" data-origem-filtro="${k || ''}" aria-pressed="${baseOrigem === k ? 'true' : 'false'}">${escapeHtml(rot)}</button>`).join('');
+  for (const b of $('base-origem').querySelectorAll('[data-origem-filtro]')) b.onclick = () => { baseOrigem = b.dataset.origemFiltro || null; carregarBase(true); };
   $('base-lista').innerHTML = baseItens.map(linhaBase).join('');
   for (const b of $('base-lista').querySelectorAll('[data-retirar]')) b.onclick = () => confirmarRetirada(Number(b.dataset.retirar), b);
+  for (const b of $('base-lista').querySelectorAll('[data-corrigir]')) b.onclick = () => abrirCorrecao(Number(b.dataset.corrigir), b);
+}
+
+// ── Corrigir (pedido 22 do dono, 11/12): o nome e os números, na base de todas E nos dias já lançados ─────────────────
+/** O nome que a pessoa edita: sem o « (pronto)» do preparado (o servidor o põe de volta, a mesma regra do Editar). */
+function nomeEditavel(g) { return g.preparado ? String(g.nome).replace(/\s*\(pronto\)\s*$/i, '').trimEnd() : g.nome; }
+async function abrirCorrecao(geralId, origem) {
+  const g = baseItens.find((x) => x.geral_id === geralId); if (!g) return;
+  const d = $('dlg-acao');
+  const campo = (id, rot, val) =>
+    `<div class="campo"><label for="cor-${id}">${escapeHtml(rot)}</label><input id="cor-${id}" ${id === 'nome' ? 'maxlength="60"' : 'inputmode="decimal"'} value="${escapeHtml(val)}" aria-describedby="cor-${id}-erro"/><span class="erro" id="cor-${id}-erro"></span></div>`;
+  d.innerHTML = `<h2 id="dlg-acao-titulo">${escapeHtml(t('corrigir-titulo', { nome: g.nome }))}</h2><p>${escapeHtml(T['corrigir-efeito'])}</p>` +
+    `<p id="cor-vai" role="status">${escapeHtml(T['P68-62'])}</p>` +
+    campo('nome', 'Nome', nomeEditavel(g)) + `<p class="apoio">${escapeHtml(baseTxt(g.base))}</p>` +
+    `<div class="campos-num">${CAMPOS.map((c) => campo(c, `${CAMPO_NOME[c]} (${unidadeDe(c)})`, paraTexto(g[c]))).join('')}</div>` +
+    `<div class="campo"><label for="dlg-motivo">${escapeHtml(T['P68-31-obs'])}</label><textarea id="dlg-motivo" maxlength="300" rows="2" aria-describedby="dlg-motivo-erro"></textarea><span class="erro" id="dlg-motivo-erro"></span></div>` +
+    '<p class="erro" id="cor-erro-geral" role="alert"></p>' +
+    '<div class="dlg-botoes"><button class="b" type="button" id="dlg-cancelar">Cancelar</button><button class="b pink" type="button" id="dlg-verbo">Corrigir</button></div>';
+  const fechar = () => { fecharDialogo(d); if (origem && document.body.contains(origem)) origem.focus(); };
+  $('dlg-cancelar').onclick = fechar;
+  d.oncancel = (e) => { e.preventDefault(); fechar(); };
+  $('dlg-verbo').onclick = () => enviarCorrecao(g, origem);
+  abrirDialogo(d); $('cor-nome').focus();
+  // «vai alterar N lançamentos de M alunas», contado no servidor ANTES de confirmar; falhou → a frase diz, Corrigir segue
+  let frase = T['corrigir-sem-conta'];
+  try {
+    const r = await api(`?lancamentos=${geralId}`);
+    if (r.status === 200 && r.corpo && typeof r.corpo.lancamentos === 'number') frase = vaiAlterarTxt(r.corpo.lancamentos, r.corpo.alunas);
+  } catch (e) { if (e instanceof Sessao401) return; }
+  if ($('cor-vai')) $('cor-vai').textContent = frase;
+}
+function vaiAlterarTxt(n, m) {
+  if (n === 0) return T['corrigir-vai-0'];
+  if (n === 1) return T['corrigir-vai-1'];
+  return t('corrigir-vai-n', { lancamentos: n, alunas: m });
+}
+function lerCorrecao() {
+  const v = { nome: $('cor-nome').value.trim() };
+  for (const c of CAMPOS) v[c] = lerNumeroDigitado($(`cor-${c}`).value);
+  return v;
+}
+async function enviarCorrecao(g, origem) {
+  for (const k of ['nome', ...CAMPOS]) { $(`cor-${k}`).setAttribute('aria-invalid', 'false'); $(`cor-${k}-erro`).textContent = ''; }
+  $('cor-erro-geral').textContent = '';
+  const v = lerCorrecao();
+  if (v.nome === nomeEditavel(g) && CAMPOS.every((c) => v[c] === g[c])) { $('cor-erro-geral').textContent = T['corrigir-nada-mudou']; return; }
+  const motivo = $('dlg-motivo').value.trim();
+  const corpo = { acao: 'corrigir', geral_id: g.geral_id, nome: v.nome, numeros: {}, motivo: motivo || null };
+  for (const c of CAMPOS) corpo.numeros[c] = v[c];
+  let r;
+  try { r = await api('', { corpo, repetir: false }); } catch (e) { if (e instanceof Sessao401) return; $('cor-erro-geral').textContent = T['P68-06']; return; }
+  if (r.status === 422 && r.corpo) {
+    const campos = Array.isArray(r.corpo.campos) ? r.corpo.campos : [];
+    const frase = FRASE_DA_REGRA[r.corpo.regra] || T['P68-35'];
+    const alvo = campos[0] === 'motivo' ? 'dlg-motivo' : `cor-${campos[0]}`;
+    if (campos[0] && $(alvo)) {
+      for (const k of campos) if ($(`cor-${k}`)) $(`cor-${k}`).setAttribute('aria-invalid', 'true');
+      $(`${alvo}-erro`).textContent = frase; $(alvo).focus();
+    } else $('cor-erro-geral').textContent = frase;
+    return;
+  }
+  if (r.status === 503 && r.corpo && r.corpo.erro === 'aguarda_rascunho') { $('cor-erro-geral').textContent = T['corrigir-aguarda']; return; }
+  fecharDialogo($('dlg-acao'));
+  if (r.status === 409 && r.corpo && r.corpo.erro === 'ja_retirado') {
+    g.retirado_em = r.corpo.quando || g.retirado_em; g.retirado_por = r.corpo.quem || g.retirado_por;
+    renderBase(); alertar(t('P68-65', { nome: r.corpo.quem || '', hora: r.corpo.quando ? fmtHora(r.corpo.quando) : '' }));
+    return;
+  }
+  if (r.status === 200 && r.corpo && r.corpo.resultado === 'corrigido') {
+    g.nome = r.corpo.nome || g.nome; for (const c of CAMPOS) g[c] = corpo.numeros[c];
+    g.corrigido_por = NOME; g.corrigido_em = r.corpo.quando || new Date().toISOString();
+    renderBase();
+    anunciar(t('corrigido-anuncio', { nome: g.nome, lancamentos: r.corpo.lancamentos, alunas: r.corpo.alunas }));
+    const b = document.querySelector(`[data-corrigir="${Number(g.geral_id)}"]`); if (b) b.focus();
+    return;
+  }
+  if (r.status === 200 && r.corpo && r.corpo.resultado === 'sem_mudanca') { anunciar(T['corrigir-nada-mudou']); if (origem && document.body.contains(origem)) origem.focus(); return; }
+  alertar(T['P68-06']);
+}
+
+// ── Recusados (pedido 22; o agrupamento recusados + não entra + retirados + saídas é escolha do coordenador, 11/12) ───
+const TIPOS_REC = ['recusado', 'nao_entra', 'ia_sem_entrada', 'saiu_sem_decisao', 'retirado'];
+const ACAO_DO_TIPO = { recusado: 'Recusado', nao_entra: 'Deixado só para a aluna', retirado: 'Retirado' };
+async function carregarRecusados(doZero) {
+  if (doZero) { recPagina = 1; recLinhas = []; }
+  anunciar(T['P68-62']);
+  let r;
+  try { r = await api(`?recusados&pagina=${recPagina}${recTipo ? `&tipo=${recTipo}` : ''}`); } catch (e) { if (e instanceof Sessao401) return; anunciar(''); alertar(T['P68-06'], () => carregarRecusados(doZero)); return; }
+  anunciar('');
+  if (r.status !== 200 || !r.corpo) { alertar(T['P68-06'], () => carregarRecusados(doZero)); return; }
+  recLinhas = recLinhas.concat(r.corpo.linhas || []);
+  $('rec-mais').hidden = !r.corpo.mais;
+  renderRecusados();
+}
+function linhaRecusado(l) {
+  const marcador = TIPOS_REC.includes(l.tipo) ? T[`rec-${l.tipo}`] : l.tipo;
+  const por = l.quem && ACAO_DO_TIPO[l.tipo] ? t('rec-por', { acao: ACAO_DO_TIPO[l.tipo], nome: l.quem, data: fmtDataHora(l.quando) }) : fmtDataHora(l.quando);
+  return `<article class="item-linha retirado" data-tipo="${escapeHtml(l.tipo)}"><span class="selo" data-marcador="${escapeHtml(l.tipo)}">${escapeHtml(marcador)}</span>` +
+    `<h3>${escapeHtml(l.nome)}</h3><p class="apoio">${escapeHtml(baseTxt(l.base))} · ${escapeHtml(resumoNumeros(l))}</p>` +
+    `<p class="apoio">${escapeHtml(por)}</p>${l.motivo ? `<p class="apoio">${escapeHtml(l.motivo)}</p>` : ''}</article>`;
+}
+function renderRecusados() {
+  const filtros = [[null, 'Todos'], ...TIPOS_REC.map((k) => [k, T[`rec-${k}`]])];
+  $('rec-filtro').innerHTML = filtros.map(([k, rot]) => `<button class="b" type="button" data-tipo-filtro="${k || ''}" aria-pressed="${recTipo === k ? 'true' : 'false'}">${escapeHtml(rot)}</button>`).join('');
+  for (const b of $('rec-filtro').querySelectorAll('[data-tipo-filtro]')) b.onclick = () => { recTipo = b.dataset.tipoFiltro || null; carregarRecusados(true); };
+  $('rec-lista').innerHTML = recLinhas.length ? recLinhas.map(linhaRecusado).join('') : `<p class="apoio">${escapeHtml(T['rec-vazio'])}</p>`;
 }
 
 async function confirmarRetirada(geralId, origem) {
@@ -1012,13 +1160,14 @@ function iniciar() {
   };
   $('sair').onclick = () => sair('');
   // a fila é relida ANTES de fechar o detalhe: um 401 aqui encontra a edição em curso e a guarda (spec §2.3)
-  $('atualizar').onclick = async () => { if (!$('p-fila').hidden) { await carregarFila(); if (entrou) voltarAFila(); } else if (!$('p-base').hidden) carregarBase(true); else carregarHistorico(true); };
+  $('atualizar').onclick = async () => { if (!$('p-fila').hidden) { await carregarFila(); if (entrou) voltarAFila(); } else if (!$('p-base').hidden) carregarBase(true); else if (!$('p-rec').hidden) carregarRecusados(true); else carregarHistorico(true); };
   $('continuar').onclick = () => { ultimaAtividade = Date.now(); fecharDialogo($('dlg-inativo')); };
   $('base-buscar').onclick = () => carregarBase(true);
   $('base-busca').onkeydown = (e) => { if (e.key === 'Enter') carregarBase(true); };
   $('base-mais').onclick = () => { basePagina += 1; carregarBase(false); };
   $('hist-mais').onclick = () => { histPagina += 1; carregarHistorico(false); };
-  const tabs = ['fila', 'base', 'hist'];
+  $('rec-mais').onclick = () => { recPagina += 1; carregarRecusados(false); };
+  const tabs = ['fila', 'base', 'rec', 'hist'];
   for (const k of tabs) {
     const el = $(ABAS[k][0]);
     el.onclick = () => mostrarAba(k);
